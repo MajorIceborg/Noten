@@ -206,6 +206,7 @@ function renderHome(app){
       <p class="muted" style="margin-top:0">Alle Daten liegen nur auf diesem Gerät. „Sichern“ erzeugt eine mit Passwort verschlüsselte Datei, die du z.&nbsp;B. in der Nextcloud ablegst. „Laden“ ersetzt alle Daten in der App durch die Sicherung.</p>
       <div class="row"><button class="btn" data-act="backup">Sichern</button><button class="btn sec" data-act="restore">Laden</button>
       <span class="muted">Letzte Sicherung: ${S.meta.lastBackup ? new Date(S.meta.lastBackup).toLocaleString('de-DE') : 'noch nie'}</span></div>
+      <div class="row" style="margin-top:14px;border-top:1px solid var(--bd);padding-top:12px"><span class="muted grow">Nach der Arbeit an einem fremden oder gemeinsam genutzten Gerät alle Noten von diesem Gerät entfernen.</span><button class="btn danger" data-act="wipe">Alle Daten auf diesem Gerät löschen</button></div>
     </div>
     <div class="card">
       <h2>Einstellungen</h2>
@@ -521,6 +522,14 @@ const A = {
     if (t !== c.name) return; S.courses = S.courses.filter(x => x.id !== c.id); save(); go('#/');
   },
   backup,
+  wipe(){
+    const unsaved = S.courses.length && S.meta.lastChange > S.meta.lastBackup;
+    const t = prompt((unsaved ? 'ACHTUNG: Es gibt Änderungen seit der letzten Sicherung – sie gehen verloren.\n\n' : '') +
+      'Alle Kurse und Noten werden von diesem Gerät gelöscht. Sicherungsdateien bleiben erhalten.\nZum Bestätigen LÖSCHEN eingeben:');
+    if (t == null || t.trim().toUpperCase() !== 'LÖSCHEN') return;
+    localStorage.removeItem(KEY); S = load(); go('#/'); render();
+    alert('Alle Daten wurden von diesem Gerät gelöscht.');
+  },
   restore(){ document.getElementById('file').click(); },
   async csv(d){ const c = course(d.id); await shareOrDownload(`${c.name.replace(/[^\wäöüÄÖÜß -]/g,'')}-${today()}.csv`, csv(c), 'text/csv'); }
 };
