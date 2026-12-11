@@ -145,13 +145,14 @@ const finOpts = c => isII(c) ? G : [1,2,3,4,5,6];
 const finTxt = (c, f) => f == null || f === '' ? '–' : isII(c) ? `${f} (${pts(f)} P)` : f;
 const grouped = c => !!(c.groups && c.groups.length);
 function wavg(list){ let w = 0, x = 0; for (const [m, wt] of list) if (m != null && wt > 0){ w += wt; x += wt * m; } return w ? x / w : null; }
+const canOvr = k => !!k.lessons;   // nur Quartale (Kategorien mit Stundennoten)
 const ovr = (c, kid, sid) => c.overrides?.[kid]?.[sid] || '';
 function calc(c, sid){
   const cats = {}, groups = {};
   for (const cat of c.categories){
     let w = 0, x = 0, n = 0;
     for (const a of c.assessments) if (a.catId === cat.id){ const g = a.grades[sid]; if (g){ const aw = +a.weight || 1; w += aw; x += aw * gv(c, g); n++; } }
-    const o = ovr(c, cat.id, sid), m = w ? x / w : null;
+    const o = canOvr(cat) ? ovr(c, cat.id, sid) : '', m = w ? x / w : null;
     cats[cat.id] = { mean: o ? gval(o) : m, calc: m, n, set: o || null };
   }
   let total;
@@ -163,7 +164,7 @@ function calc(c, sid){
 }
 /* Spaltenaufbau: Kategorien mit Leistungen, bei Hauptkategorien zusätzlich deren Schnitt */
 function layout(c){
-  const vis = k => c.assessments.some(a => a.catId === k.id) || Object.keys(c.overrides?.[k.id] || {}).length > 0, out = [];
+  const vis = k => c.assessments.some(a => a.catId === k.id) || (canOvr(k) && Object.keys(c.overrides?.[k.id] || {}).length > 0), out = [];
   if (grouped(c)){
     for (const g of c.groups){
       const ks = c.categories.filter(k => k.groupId === g.id), vk = ks.filter(vis);
@@ -275,14 +276,14 @@ function renderOverview(app, c){
       if (col.g){ body += `<td class="tot2">${fmt(r.groups[col.g.id].mean)}</td>`; continue; }
       for (const a of col.as) body += `<td class="g"><button data-act="cell" data-cid="${c.id}" data-aid="${a.id}" data-sid="${s.id}">${esc(a.grades[s.id] || '')}</button></td>`;
       const rc = r.cats[col.k.id];
-      body += `<td class="avg${rc.set ? ' set' : ''}"><button data-act="ovr" data-cid="${c.id}" data-kid="${col.k.id}" data-sid="${s.id}">${rc.set ? `<span class="setg">${esc(rc.set)}</span><div class="d">Ø ${fmt(rc.calc)}</div>` : fmt(rc.mean)}</button></td>`;
+      body += !canOvr(col.k) ? `<td class="avg">${fmt(rc.mean)}</td>` : `<td class="avg${rc.set ? ' set' : ''}"><button data-act="ovr" data-cid="${c.id}" data-kid="${col.k.id}" data-sid="${s.id}">${rc.set ? `<span class="setg">${esc(rc.set)}</span><div class="d">Ø ${fmt(rc.calc)}</div>` : fmt(rc.mean)}</button></td>`;
     }
     const fin = c.finals[s.id] ?? '';
     body += `<td class="tot">${fmt(r.total)}</td><td class="avg">${sug(c, r.total)}</td>
       <td class="fin"><select data-fin="${s.id}" data-cid="${c.id}"><option value=""></option>${finOpts(c).map(n => `<option ${fin !== '' && fin == n ? 'selected' : ''}>${n}</option>`).join('')}</select>${isII(c) ? `<span class="pts">${fin !== '' ? pts(fin) + ' P' : ''}</span>` : ''}</td></tr>`;
   }
   app.innerHTML = backupBanner() + tabs(c,'o') + addBar + (L.length ? '' : '<div class="card muted">Noch keine Leistungen eingetragen.</div>') + `<div class="tw"><table><thead>${h1}${h2}</thead><tbody>${body}</tbody></table></div>
-    <p class="muted">Spaltenkopf antippen = Noten der Reihe nach eintragen. Ø einer Kategorie antippen = Note von Hand setzen (gelb, ersetzt den Schnitt). ${isII(c) ? 'Vorschlag = Note mit Tendenz, in Klammern die Punkte. Beim Zeugnis wird die Punktzahl automatisch ergänzt.' : 'Vorschlag = Note mit Tendenz / ganze Note (x,5 wird zugunsten der Schülerin/des Schülers gerundet).'}</p>`;
+    <p class="muted">Spaltenkopf antippen = Noten der Reihe nach eintragen. ${c.categories.some(canOvr) ? 'Ø eines Quartals antippen = Quartalsnote von Hand setzen (gelb, ersetzt den Schnitt). ' : ''}${isII(c) ? 'Vorschlag = Note mit Tendenz, in Klammern die Punkte. Beim Zeugnis wird die Punktzahl automatisch ergänzt.' : 'Vorschlag = Note mit Tendenz / ganze Note (x,5 wird zugunsten der Schülerin/des Schülers gerundet).'}</p>`;
 }
 
 /* ---------- Erfassung einer Leistung ---------- */
@@ -328,8 +329,9 @@ function renderStudent(app, c, sid){
   if (grouped(c)) h += `<div class="card row">${c.groups.map(g => `<div class="grow"><div class="muted">Ø ${esc(g.name)}</div><div class="big">${fmt(r.groups[g.id].mean)}</div></div>`).join('')}</div>`;
   for (const k of c.categories){
     const as = sortedAssess(c, k.id), rc = r.cats[k.id];
+    if (!as.length && !canOvr(k)) continue;
     h += `<div class="card"><h2>${esc(k.name)} <span class="pill">Ø ${fmt(rc.calc)}</span>${rc.set ? ` <span class="pill setg">gesetzt: ${esc(rc.set)}</span>` : ''}
-      <button class="btn small sec" style="float:right" data-act="ovr" data-cid="${c.id}" data-kid="${k.id}" data-sid="${sid}">${rc.set ? 'Gesetzte Note ändern' : 'Note setzen'}</button></h2>` +
+      ${canOvr(k) ? `<button class="btn small sec" style="float:right" data-act="ovr" data-cid="${c.id}" data-kid="${k.id}" data-sid="${sid}">${rc.set ? 'Gesetzte Note ändern' : 'Quartalsnote setzen'}</button>` : ''}</h2>` +
       (as.length ? '' : '<div class="muted">Noch keine Leistungen.</div>') + as.map(a => `<div class="sline"><span class="grow">${esc(a.name)} <span class="muted">${dDE(a.date)}</span></span><b>${esc(a.grades[sid] || '–')}</b></div>`).join('') + '</div>';
   }
   h += `<div class="card"><h2>Notizen</h2><textarea data-note="${sid}" data-cid="${c.id}" placeholder="Beobachtungen, Absprachen …">${esc(s.note || '')}</textarea></div>`;
