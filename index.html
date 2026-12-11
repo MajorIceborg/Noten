@@ -115,6 +115,10 @@ const fmt = x => x == null ? '–' : x.toFixed(2).replace('.', ',');
 const today = () => new Date().toISOString().slice(0,10);
 const dDE = d => d ? d.split('-').reverse().join('.') : '';
 const course = id => S.courses.find(c => c.id === id);
+const DEVKEY = 'notenerfassung-geraet';
+const devName = () => localStorage.getItem(DEVKEY) || '';
+const fmtDT = ts => ts ? new Date(ts).toLocaleString('de-DE', { dateStyle:'short', timeStyle:'short' }) : '–';
+const stamp = () => { const d = new Date(), z = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`; };
 
 /* ---------- Rechnen ---------- */
 function gval(g){ const b = +g[0], t = S.settings.tendenz; return g.length > 1 ? (g[1] === '+' ? b - t : b + t) : b; }
@@ -205,7 +209,8 @@ function renderHome(app){
       <h2>Datensicherung</h2>
       <p class="muted" style="margin-top:0">Alle Daten liegen nur auf diesem Gerät. „Sichern“ erzeugt eine mit Passwort verschlüsselte Datei, die du z.&nbsp;B. in der Nextcloud ablegst. „Laden“ ersetzt alle Daten in der App durch die Sicherung.</p>
       <div class="row"><button class="btn" data-act="backup">Sichern</button><button class="btn sec" data-act="restore">Laden</button>
-      <span class="muted">Letzte Sicherung: ${S.meta.lastBackup ? new Date(S.meta.lastBackup).toLocaleString('de-DE') : 'noch nie'}</span></div>
+      <span class="muted">Stand auf diesem Gerät: <b>${S.courses.length ? fmtDT(S.meta.lastChange) : 'keine Daten'}</b> · Letzte Sicherung/Laden: <b>${S.meta.lastBackup ? fmtDT(S.meta.lastBackup) : 'noch nie'}</b>${S.meta.lastChange > S.meta.lastBackup && S.courses.length ? ' · <span style="color:var(--red)">ungesicherte Änderungen</span>' : ''}</span></div>
+      <label class="f" style="margin-top:12px;max-width:360px"><span>Name dieses Geräts (wird in Sicherungen vermerkt)</span><input type="text" data-dev="1" value="${esc(devName())}" placeholder="z. B. Dienst-iPad"></label>
       <div class="row" style="margin-top:14px;border-top:1px solid var(--bd);padding-top:12px"><span class="muted grow">Nach der Arbeit an einem fremden oder gemeinsam genutzten Gerät alle Noten von diesem Gerät entfernen.</span><button class="btn danger" data-act="wipe">Alle Daten auf diesem Gerät löschen</button></div>
     </div>
     <div class="card">
@@ -400,13 +405,15 @@ async function backup(){
   const pw = await dialog({ title:'Sicherung verschlüsseln', confirm2:true, okText:'Verschlüsseln',
     text:'Die Sicherungsdatei wird mit diesem Passwort verschlüsselt. Ohne das Passwort lässt sie sich nicht wiederherstellen – auch nicht von mir. Gut merken oder sicher notieren.' });
   if (!pw) return;
-  const data = await encrypt(JSON.stringify(S), pw);
+  if (!devName()){ const n = prompt('Wie soll dieses Gerät in Sicherungen heißen?', 'Dienst-iPad'); if (n && n.trim()) localStorage.setItem(DEVKEY, n.trim()); }
+  const now = Date.now();
+  const data = await encrypt(JSON.stringify({ ...S, meta:{ ...S.meta, backupAt:now, backupDevice:devName() || 'unbenannt' } }), pw);
   // zweiter Klick nötig: iPadOS erlaubt das Teilen-Menü nur direkt nach einer Berührung
   await dialog({ title:'Sicherung bereit', okText:'Speichern',
     text:'Die Datei ist verschlüsselt. Im nächsten Schritt „In Dateien sichern“ wählen und den Nextcloud-Ordner auswählen.',
     onOk: async () => {
-      const ok = await shareOrDownload(`Noten-Sicherung-${today()}.json`, data, 'application/json');
-      if (ok){ S.meta.lastBackup = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); render(); }
+      const ok = await shareOrDownload(`Noten-Sicherung-${stamp()}.json`, data, 'application/json');
+      if (ok){ S.meta.lastBackup = Math.max(now, S.meta.lastChange); localStorage.setItem(KEY, JSON.stringify(S)); render(); }
     } });
 }
 function csv(c){
@@ -541,6 +548,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset, r = route(), c = r[0] === 'k' ? course(r[1]) : null;
   if (d.set){ S.settings[d.set] = +t.value; save(); render(); return; }
+  if (d.dev){ localStorage.setItem(DEVKEY, t.value.trim()); return; }
   if (d.fin){ const cc = course(d.cid); if (t.value) cc.finals[d.fin] = t.value; else delete cc.finals[d.fin]; save(); const sp = t.parentElement.querySelector('.pts'); if (sp) sp.textContent = t.value ? pts(t.value) + ' P' : ''; return; }
   if (d.note){ course(d.cid).students.find(s => s.id === d.note).note = t.value; save(); return; }
   if (!c) return;
@@ -561,9 +569,21 @@ document.getElementById('file').addEventListener('change', async e => {
       try { d = JSON.parse(await decrypt(d, pw)); } catch(e){ throw new Error('Passwort falsch oder Datei beschädigt.'); }
     }
     if (!d || !Array.isArray(d.courses)) throw new Error('Keine gültige Sicherung');
-    if (!confirm(`Sicherung mit ${d.courses.length} Kurs(en) laden? Alle aktuellen Daten in der App werden ersetzt.`)) return;
+    d.meta = d.meta || {};
+    const bs = d.meta.lastChange || 0, ls = S.meta.lastChange || 0, hasLocal = S.courses.length > 0;
+    let msg = `Sicherung: ${d.courses.length} Kurs(e), Datenstand ${fmtDT(bs)}` + (d.meta.backupDevice ? `, gesichert auf „${d.meta.backupDevice}“ am ${fmtDT(d.meta.backupAt)}` : '') + '.\n';
+    msg += hasLocal ? `Auf diesem Gerät: Datenstand ${fmtDT(ls)}.\n\n` : 'Auf diesem Gerät sind keine Daten.\n\n';
+    const warn = [];
+    if (hasLocal && bs < ls) warn.push('Die Sicherung ist ÄLTER als der Stand auf diesem Gerät.');
+    if (hasLocal && bs === ls) warn.push('Die Sicherung entspricht dem Stand auf diesem Gerät – Laden ändert nichts.');
+    if (hasLocal && S.meta.lastChange > S.meta.lastBackup) warn.push('Auf diesem Gerät gibt es Änderungen, die noch nicht gesichert wurden. Sie gehen beim Laden verloren.');
+    if (warn.length) msg += 'ACHTUNG:\n– ' + warn.join('\n– ') + '\n\n';
+    else if (hasLocal) msg += 'Die Sicherung ist neuer als der Stand auf diesem Gerät.\n\n';
+    msg += hasLocal ? 'Alle Daten auf diesem Gerät durch die Sicherung ersetzen?' : 'Sicherung laden?';
+    if (!confirm(msg)) return;
     d.meta = d.meta || {}; d.settings = d.settings || { tendenz:0.33 };
-    S = d; migrate(); S.meta.lastBackup = Date.now(); save(); S.meta.lastBackup = S.meta.lastChange; localStorage.setItem(KEY, JSON.stringify(S)); go('#/'); render();
+    S = d; migrate(); S.meta.lastChange = bs || Date.now(); S.meta.lastBackup = S.meta.lastChange;
+    localStorage.setItem(KEY, JSON.stringify(S)); go('#/'); render();
   } catch(err){ alert('Die Datei konnte nicht geladen werden: ' + err.message); }
 });
 
