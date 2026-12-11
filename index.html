@@ -332,7 +332,7 @@ function renderStudent(app, c, sid){
     if (!as.length && !canOvr(k)) continue;
     h += `<div class="card"><h2>${esc(k.name)} <span class="pill">Ø ${fmt(rc.calc)}</span>${rc.set ? ` <span class="pill setg">gesetzt: ${esc(rc.set)}</span>` : ''}
       ${canOvr(k) ? `<button class="btn small sec" style="float:right" data-act="ovr" data-cid="${c.id}" data-kid="${k.id}" data-sid="${sid}">${rc.set ? 'Gesetzte Note ändern' : 'Quartalsnote setzen'}</button>` : ''}</h2>` +
-      (as.length ? '' : '<div class="muted">Noch keine Leistungen.</div>') + as.map(a => `<div class="sline"><span class="grow">${esc(a.name)} <span class="muted">${dDE(a.date)}</span></span><b>${esc(a.grades[sid] || '–')}</b></div>`).join('') + '</div>';
+      (as.length ? '' : '<div class="muted">Noch keine Leistungen.</div>') + as.map(a => `<div class="sline"><span class="grow">${esc(a.name)} <span class="muted">${dDE(a.date)}${+a.weight !== 1 ? ' · ×' + String(a.weight).replace('.', ',') : ''}</span></span><b>${esc(a.grades[sid] || '–')}</b></div>`).join('') + '</div>';
   }
   h += `<div class="card"><h2>Notizen</h2><textarea data-note="${sid}" data-cid="${c.id}" placeholder="Beobachtungen, Absprachen …">${esc(s.note || '')}</textarea></div>`;
   app.innerHTML = h;
