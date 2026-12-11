@@ -57,6 +57,9 @@ td.avg button{width:100%;min-height:44px;border:0;background:transparent;cursor:
 td.avg.set{background:#fff3cd}
 td.avg .d,.sline .d{font-size:11px;color:#656d76;font-weight:400}
 [hidden]{display:none!important}
+td.g .gd{font-size:10px;font-weight:400;color:#656d76;line-height:1}
+.gdl{font-size:14px;font-weight:400;color:#656d76;margin-left:10px}
+.gdl input{width:auto!important;display:inline-block!important;min-height:0!important;font-size:15px;padding:4px 6px;border:1px solid var(--bd);border-radius:6px}
 .setg{font-weight:700;color:#8a5a00}
 td.fin select{min-height:40px;border:0;background:transparent;font-weight:700;width:64px;text-align:center}
 th a{color:var(--c);text-decoration:none;display:block}
@@ -126,6 +129,10 @@ function save(){ S.meta.lastChange = Date.now(); localStorage.setItem(KEY, JSON.
 const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = x => x == null ? '–' : x.toFixed(2).replace('.', ',');
+const gDate = (a, sid) => a.gdates?.[sid] || a.date || '';   // Datum der einzelnen Note, sonst Datum der Leistung
+const ownDate = (a, sid) => !!a.gdates?.[sid] && a.gdates[sid] !== a.date;
+function setGDate(a, sid, v){ a.gdates ||= {}; if (v && v !== a.date) a.gdates[sid] = v; else delete a.gdates[sid]; }
+const dShort = d => d ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' : '';
 const today = () => new Date().toISOString().slice(0,10);
 const dDE = d => d ? d.split('-').reverse().join('.') : '';
 const course = id => S.courses.find(c => c.id === id);
@@ -275,7 +282,7 @@ function renderOverview(app, c){
     body += `<tr><td class="name"><a href="#/k/${c.id}/s/${s.id}">${esc(s.name)}</a></td>`;
     for (const col of L){
       if (col.g){ body += `<td class="tot2">${fmt(r.groups[col.g.id].mean)}</td>`; continue; }
-      for (const a of col.as) body += `<td class="g"><button data-act="cell" data-cid="${c.id}" data-aid="${a.id}" data-sid="${s.id}">${esc(a.grades[s.id] || '')}</button></td>`;
+      for (const a of col.as) body += `<td class="g"><button data-act="cell" data-cid="${c.id}" data-aid="${a.id}" data-sid="${s.id}">${esc(a.grades[s.id] || '')}${a.grades[s.id] && ownDate(a, s.id) ? `<div class="gd">${dShort(a.gdates[s.id])}</div>` : ''}</button></td>`;
       const rc = r.cats[col.k.id];
       body += !canOvr(col.k) ? `<td class="avg">${fmt(rc.mean)}</td>` : `<td class="avg${rc.set ? ' set' : ''}"><button data-act="ovr" data-cid="${c.id}" data-kid="${col.k.id}" data-sid="${s.id}">${rc.set ? `<span class="setg">${esc(rc.set)}</span><div class="d">Ø ${fmt(rc.calc)}</div>` : fmt(rc.mean)}</button></td>`;
     }
@@ -303,8 +310,8 @@ function renderEntry(app, c, aid){
     </div>
     <div class="row"><span class="muted grow">${graded} von ${st.length} eingetragen</span><button class="btn small danger" data-act="delAssess" data-cid="${c.id}" data-aid="${a.id}">Leistung löschen</button></div>
   </div>
-  <div class="list">${st.map((s,i) => `<div class="st ${i===ui.sel?'sel':''}" data-act="pick" data-i="${i}"><span class="n">${esc(s.name)}</span><span class="v">${esc(a.grades[s.id] || '')}</span></div>`).join('')}</div>
-  <div class="pad"><div class="who">${cur ? esc(cur.name) : ''}</div>${padGrid(cur ? a.grades[cur.id] : '', 'entry', c)}</div>`;
+  <div class="list">${st.map((s,i) => `<div class="st ${i===ui.sel?'sel':''}" data-act="pick" data-i="${i}"><span class="n">${esc(s.name)}</span><span class="v">${a.grades[s.id] && ownDate(a, s.id) ? `<small class="muted">${dDE(a.gdates[s.id])}</small> ` : ''}${esc(a.grades[s.id] || '')}</span></div>`).join('')}</div>
+  <div class="pad"><div class="who">${cur ? `${esc(cur.name)} <label class="gdl">Datum <input type="date" data-gdate="${cur.id}" data-cid="${c.id}" data-aid="${a.id}" value="${esc(gDate(a, cur.id))}"></label>` : ''}</div>${padGrid(cur ? a.grades[cur.id] : '', 'entry', c)}</div>`;
   const el = app.querySelector('.st.sel'); if (el) el.scrollIntoView({ block:'nearest' });
   app._ctx = { c, a };
 }
@@ -333,7 +340,7 @@ function renderStudent(app, c, sid){
     if (!as.length && !canOvr(k)) continue;
     h += `<div class="card"><h2>${esc(k.name)} <span class="pill">Ø ${fmt(rc.calc)}</span>${rc.set ? ` <span class="pill setg">gesetzt: ${esc(rc.set)}</span>` : ''}
       ${canOvr(k) ? `<button class="btn small sec" style="float:right" data-act="ovr" data-cid="${c.id}" data-kid="${k.id}" data-sid="${sid}">${rc.set ? 'Gesetzte Note ändern' : 'Quartalsnote setzen'}</button>` : ''}</h2>` +
-      (as.length ? '' : '<div class="muted">Noch keine Leistungen.</div>') + as.map(a => `<div class="sline"><span class="grow">${esc(a.name)} <span class="muted">${dDE(a.date)}${+a.weight !== 1 ? ' · ×' + String(a.weight).replace('.', ',') : ''}</span></span><b>${esc(a.grades[sid] || '–')}</b></div>`).join('') + '</div>';
+      (as.length ? '' : '<div class="muted">Noch keine Leistungen.</div>') + as.map(a => `<div class="sline"><span class="grow">${esc(a.name)} <span class="muted">${dDE(gDate(a, sid))}${+a.weight !== 1 ? ' · ×' + String(a.weight).replace('.', ',') : ''}</span></span><b>${esc(a.grades[sid] || '–')}</b></div>`).join('') + '</div>';
   }
   h += `<div class="card"><h2>Notizen</h2><textarea data-note="${sid}" data-cid="${c.id}" placeholder="Beobachtungen, Absprachen …">${esc(s.note || '')}</textarea></div>`;
   app.innerHTML = h;
@@ -372,7 +379,8 @@ function openCell(cid, aid, sid){
   const c = course(cid), a = c.assessments.find(x => x.id === aid), s = c.students.find(x => x.id === sid);
   ui.modal = { cid, aid, sid };
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
-  m.innerHTML = `<div class="box"><div class="row" style="margin-bottom:8px"><b class="grow">${esc(s.name)} – ${esc(a.name)}</b><button class="btn small sec" data-act="closeModal">Schließen</button></div>${padGrid(a.grades[sid] || '', 'cell', c)}</div>`;
+  m.innerHTML = `<div class="box"><div class="row" style="margin-bottom:8px"><b class="grow">${esc(s.name)} – ${esc(a.name)}</b><button class="btn small sec" data-act="closeModal">Schließen</button></div>
+    <label class="gdl" style="display:block;margin-bottom:8px">Datum der Note <input type="date" data-gdate="${sid}" data-cid="${cid}" data-aid="${aid}" value="${esc(gDate(a, sid))}"> <span class="muted">${a.date ? 'Leistung: ' + dDE(a.date) : ''}</span></label>${padGrid(a.grades[sid] || '', 'cell', c)}</div>`;
   m.addEventListener('click', e => { if (e.target === m) closeModal(); });
   document.body.appendChild(m);
 }
@@ -590,11 +598,11 @@ const A = {
     }
     if (d.mode === 'cell'){
       const { cid, aid, sid } = ui.modal; const a = course(cid).assessments.find(x => x.id === aid);
-      if (d.g) a.grades[sid] = d.g; else delete a.grades[sid];
+      if (d.g) a.grades[sid] = d.g; else { delete a.grades[sid]; setGDate(a, sid, ''); }
       save(); closeModal(); render(); return;
     }
     const { c, a } = document.getElementById('app')._ctx; const s = c.students[ui.sel]; if (!s) return;
-    if (d.g) a.grades[s.id] = d.g; else delete a.grades[s.id];
+    if (d.g) a.grades[s.id] = d.g; else { delete a.grades[s.id]; setGDate(a, s.id, ''); }
     save(); if (d.g && ui.sel < c.students.length - 1) ui.sel++; render();
   },
   skip(d){ if (d.mode === 'cell' || d.mode === 'ovr') return closeModal(); const { c } = document.getElementById('app')._ctx; if (ui.sel < c.students.length - 1) ui.sel++; render(); },
@@ -623,7 +631,7 @@ const A = {
   delStudent(d){
     const c = course(d.cid), s = c.students.find(x => x.id === d.sid);
     if (!confirm(`${s.name} mit allen Noten löschen?`)) return;
-    c.students = c.students.filter(x => x.id !== d.sid); c.assessments.forEach(a => delete a.grades[d.sid]); for (const k in c.overrides || {}) delete c.overrides[k][d.sid]; delete c.finals[d.sid]; save(); render();
+    c.students = c.students.filter(x => x.id !== d.sid); c.assessments.forEach(a => { delete a.grades[d.sid]; if (a.gdates) delete a.gdates[d.sid]; }); for (const k in c.overrides || {}) delete c.overrides[k][d.sid]; delete c.finals[d.sid]; save(); render();
   },
   dupCourse(d){
     const c = course(d.cid), name = prompt('Name des neuen Kurses:', c.name); if (!name) return;
@@ -663,6 +671,7 @@ document.addEventListener('change', e => {
   if (d.set){ S.settings[d.set] = +t.value; save(); render(); return; }
   if (d.dev){ localStorage.setItem(DEVKEY, t.value.trim()); return; }
   if (d.fin){ const cc = course(d.cid); if (t.value) cc.finals[d.fin] = t.value; else delete cc.finals[d.fin]; save(); const sp = t.parentElement.querySelector('.pts'); if (sp) sp.textContent = t.value ? pts(t.value) + ' P' : ''; return; }
+  if (d.gdate){ const a = course(d.cid).assessments.find(x => x.id === d.aid); setGDate(a, d.gdate, t.value); save(); render(); return; }
   if (d.note){ course(d.cid).students.find(s => s.id === d.note).note = t.value; save(); return; }
   if (!c) return;
   if (d.a){ const a = c.assessments.find(x => x.id === r[3]); a[d.a] = d.a === 'weight' ? Math.max(0, +t.value || 0) : t.value; save(); if (d.a === 'catId') render(); return; }
