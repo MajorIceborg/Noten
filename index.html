@@ -57,16 +57,6 @@ td.avg button{width:100%;min-height:44px;border:0;background:transparent;cursor:
 td.avg.set{background:#fff3cd}
 td.avg .d,.sline .d{font-size:11px;color:#656d76;font-weight:400}
 .setg{font-weight:700;color:#8a5a00}
-table.stab{width:100%}
-.stab td{padding:6px 10px;font-size:15px}
-.stab .ln{text-align:left;white-space:normal}
-.stab tr.gr td{background:#dde8f3;font-weight:700;text-align:left}
-.stab tr.gr td:last-child,.stab tr.kr td:last-child{text-align:center}
-.stab tr.kr td{background:var(--c2);font-weight:600;text-align:left}
-.stab td.g{padding:0;width:80px}
-.stab th.ln{width:55%;text-align:left}
-.stab td.g button{min-height:40px}
-.stab .d{font-size:11px;color:#656d76;font-weight:400}
 td.fin select{min-height:40px;border:0;background:transparent;font-weight:700;width:64px;text-align:center}
 th a{color:var(--c);text-decoration:none;display:block}
 th .d{font-weight:400;color:#656d76;font-size:11px}
@@ -336,25 +326,14 @@ function renderStudent(app, c, sid){
   let h = `<div class="card row"><div class="grow"><div class="muted">Ø gesamt</div><div class="big">${fmt(r.total)}</div></div>
     <div class="grow"><div class="muted">Vorschlag</div><div class="big">${sug(c, r.total)}</div></div>
     <div class="grow"><div class="muted">Zeugnis</div><div class="big">${finTxt(c, c.finals[sid])}</div></div></div>`;
-  const w = x => String(+x.weight || 0).replace('.', ',');
-  const catRows = (k, head = true) => {
+  if (grouped(c)) h += `<div class="card row">${c.groups.map(g => `<div class="grow"><div class="muted">Ø ${esc(g.name)}</div><div class="big">${fmt(r.groups[g.id].mean)}</div></div>`).join('')}</div>`;
+  for (const k of c.categories){
     const as = sortedAssess(c, k.id), rc = r.cats[k.id];
-    if (!as.length && !canOvr(k)) return '';
-    const btn = canOvr(k) ? ` <button class="btn small sec" data-act="ovr" data-cid="${c.id}" data-kid="${k.id}" data-sid="${sid}">${rc.set ? 'ändern' : 'Quartalsnote setzen'}</button>` : '';
-    return (!head ? '' : `<tr class="kr"><td colspan="3">${esc(k.name)} <span class="pill">${catPct(c, k)} %</span>${btn}</td>
-      <td>${rc.set ? `<span class="setg">${esc(rc.set)}</span><div class="d">gesetzt · Ø ${fmt(rc.calc)}</div>` : 'Ø ' + fmt(rc.mean)}</td></tr>`) +
-      (as.length ? as.map(a => `<tr><td class="ln">${esc(a.name)}</td><td>${dDE(a.date)}</td><td>×${w(a)}</td>
-        <td class="g"><button data-act="cell" data-cid="${c.id}" data-aid="${a.id}" data-sid="${sid}">${esc(a.grades[sid] || '–')}</button></td></tr>`).join('')
-        : '<tr><td class="ln muted" colspan="4">Noch keine Leistungen.</td></tr>');
-  };
-  let rows = '';
-  if (grouped(c)) for (const g of c.groups){
-    const kl = c.categories.filter(k => k.groupId === g.id);   // eine einzige Kategorie (z. B. Klausuren): keine doppelte Kopfzeile
-    const ks = kl.map(k => catRows(k, kl.length > 1 || canOvr(k))).join('');
-    rows += `<tr class="gr"><td colspan="3">${esc(g.name)} <span class="pill">${pct(g.weight, c.groups)} %</span></td><td>Ø ${fmt(r.groups[g.id].mean)}</td></tr>` + ks;
-  } else rows = c.categories.map(k => catRows(k)).join('');
-  h += `<div class="tw" style="max-height:none;margin-bottom:12px"><table class="stab"><thead><tr><th class="ln">Leistung</th><th>Datum</th><th>Gewicht</th><th>Note</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="muted ln">Noch keine Leistungen.</td></tr>'}</tbody></table></div>
-    <p class="muted" style="margin-top:0">Note antippen = ändern. Gewicht = Gewicht der Leistung innerhalb ihrer Kategorie.</p>`;
+    if (!as.length && !canOvr(k)) continue;
+    h += `<div class="card"><h2>${esc(k.name)} <span class="pill">Ø ${fmt(rc.calc)}</span>${rc.set ? ` <span class="pill setg">gesetzt: ${esc(rc.set)}</span>` : ''}
+      ${canOvr(k) ? `<button class="btn small sec" style="float:right" data-act="ovr" data-cid="${c.id}" data-kid="${k.id}" data-sid="${sid}">${rc.set ? 'Gesetzte Note ändern' : 'Quartalsnote setzen'}</button>` : ''}</h2>` +
+      (as.length ? '' : '<div class="muted">Noch keine Leistungen.</div>') + as.map(a => `<div class="sline"><span class="grow">${esc(a.name)} <span class="muted">${dDE(a.date)}</span></span><b>${esc(a.grades[sid] || '–')}</b></div>`).join('') + '</div>';
+  }
   h += `<div class="card"><h2>Notizen</h2><textarea data-note="${sid}" data-cid="${c.id}" placeholder="Beobachtungen, Absprachen …">${esc(s.note || '')}</textarea></div>`;
   app.innerHTML = h;
 }
