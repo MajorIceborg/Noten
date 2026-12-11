@@ -75,6 +75,8 @@ th .d{font-weight:400;color:#656d76;font-size:11px}
 .modal .box{background:#fff;border-radius:14px 14px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom));width:100%;max-width:760px}
 @media(min-width:700px){.modal{align-items:center}.modal .box{border-radius:14px}}
 .cats .c{display:grid;grid-template-columns:1fr 90px 60px 44px;gap:8px;align-items:center;margin-bottom:8px}
+.cats .c.gr{grid-template-columns:1fr 190px 90px 60px 44px}
+td.tot2{background:#e3ecf5;padding:0 8px;font-weight:600;font-size:14px}
 .pill{display:inline-block;background:var(--c2);color:var(--c);border-radius:20px;padding:2px 10px;font-size:13px}
 .sline{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 h2{font-size:17px;margin:4px 0 10px}
@@ -110,16 +112,45 @@ const course = id => S.courses.find(c => c.id === id);
 function gval(g){ const b = +g[0], t = S.settings.tendenz; return g.length > 1 ? (g[1] === '+' ? b - t : b + t) : b; }
 function toTend(x){ x = Math.round(x*1e6)/1e6; let best = null, bd = 1e9; for (const g of G){ const d = Math.abs(gval(g) - x); if (d < bd - 1e-6){ bd = d; best = g; } } return best; }
 function toWhole(x){ x = Math.round(x*1e6)/1e6; return Math.min(6, Math.max(1, Math.ceil(x - 0.5 - 1e-9))); }
+const isP = c => c.level === 'II';
+const PN = ['6','5−','5','5+','4−','4','4+','3−','3','3+','2−','2','2+','1−','1','1+'];
+const gv = (c, g) => isP(c) ? +g : gval(g);
+function pRound(x){ x = Math.round(x*1e6)/1e6; return Math.min(15, Math.max(0, Math.floor(x + 0.5))); }
+function sug(c, x){ if (x == null) return '–'; return isP(c) ? `${pRound(x)} P (${PN[pRound(x)]})` : toTend(x) + ' / ' + toWhole(x); }
+const finOpts = c => isP(c) ? Array.from({ length:16 }, (_, i) => 15 - i) : [1,2,3,4,5,6];
+const grouped = c => !!(c.groups && c.groups.length);
+function wavg(list){ let w = 0, x = 0; for (const [m, wt] of list) if (m != null && wt > 0){ w += wt; x += wt * m; } return w ? x / w : null; }
 function calc(c, sid){
-  const cats = {}; let sw = 0, sx = 0;
+  const cats = {}, groups = {};
   for (const cat of c.categories){
     let w = 0, x = 0, n = 0;
-    for (const a of c.assessments) if (a.catId === cat.id){ const g = a.grades[sid]; if (g){ const aw = +a.weight || 1; w += aw; x += aw * gval(g); n++; } }
-    const m = w ? x / w : null;
-    cats[cat.id] = { mean: m, n };
-    if (m != null && +cat.weight > 0){ sw += +cat.weight; sx += +cat.weight * m; }
+    for (const a of c.assessments) if (a.catId === cat.id){ const g = a.grades[sid]; if (g){ const aw = +a.weight || 1; w += aw; x += aw * gv(c, g); n++; } }
+    cats[cat.id] = { mean: w ? x / w : null, n };
   }
-  return { cats, total: sw ? sx / sw : null };
+  let total;
+  if (grouped(c)){
+    for (const g of c.groups) groups[g.id] = { mean: wavg(c.categories.filter(k => k.groupId === g.id).map(k => [cats[k.id].mean, +k.weight || 0])) };
+    total = wavg(c.groups.map(g => [groups[g.id].mean, +g.weight || 0]));
+  } else total = wavg(c.categories.map(k => [cats[k.id].mean, +k.weight || 0]));
+  return { cats, groups, total };
+}
+/* Spaltenaufbau: Kategorien mit Leistungen, bei Hauptkategorien zusätzlich deren Schnitt */
+function layout(c){
+  const vis = k => c.assessments.some(a => a.catId === k.id), out = [];
+  if (grouped(c)){
+    for (const g of c.groups){
+      const ks = c.categories.filter(k => k.groupId === g.id), vk = ks.filter(vis);
+      vk.forEach(k => out.push({ k, as: sortedAssess(c, k.id) }));
+      if (vk.length && ks.length > 1) out.push({ g });
+    }
+  } else c.categories.filter(vis).forEach(k => out.push({ k, as: sortedAssess(c, k.id) }));
+  return out;
+}
+const pct = (w, list) => { const s = list.reduce((a, x) => a + (+x.weight || 0), 0); return s ? Math.round(100 * (+w || 0) / s) : 0; };
+function catPct(c, k){
+  if (!grouped(c)) return pct(k.weight, c.categories);
+  const sib = c.categories.filter(x => x.groupId === k.groupId), g = c.groups.find(x => x.id === k.groupId);
+  return sib.length === 1 && g ? pct(g.weight, c.groups) : pct(k.weight, sib);
 }
 function sortedAssess(c, catId){ return c.assessments.filter(a => a.catId === catId).sort((a,b) => (a.date||'').localeCompare(b.date||'')); }
 
@@ -157,7 +188,7 @@ function backupBanner(){
 function renderHome(app){
   setHeader('Notenerfassung', null, '');
   const act = S.courses.filter(c => !c.archived), arc = S.courses.filter(c => c.archived);
-  const card = c => `<div class="course" data-act="open" data-id="${c.id}"><b>${esc(c.name)}</b><span class="muted">${esc(c.term || '')} · ${c.students.length} SuS · ${c.assessments.length} Leistungen</span></div>`;
+  const card = c => `<div class="course" data-act="open" data-id="${c.id}"><b>${esc(c.name)}</b><span class="muted">${isP(c) ? 'Sek II' : 'Sek I'}${c.term ? ' · ' + esc(c.term) : ''} · ${c.students.length} SuS · ${c.assessments.length} Leistungen</span></div>`;
   app.innerHTML = backupBanner() + `
     <div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">Kurse</h2><button class="btn" data-act="newCourse">+ Neuer Kurs</button></div>
     ${act.length ? `<div class="courses">${act.map(card).join('')}</div>` : '<div class="card muted">Noch keine Kurse angelegt.</div>'}
@@ -170,7 +201,7 @@ function renderHome(app){
     </div>
     <div class="card">
       <h2>Einstellungen</h2>
-      <label class="f"><span>Wert der Tendenz (+/−)</span>
+      <label class="f"><span>Wert der Tendenz (+/−), nur Sek I</span>
       <select data-set="tendenz">${[0.25,0.3,0.33].map(v => `<option value="${v}" ${S.settings.tendenz == v ? 'selected' : ''}>${String(v).replace('.',',')} (2− = ${String(2+v).replace('.',',')})</option>`).join('')}</select></label>
     </div>`;
 }
@@ -181,14 +212,14 @@ function tabs(c, on){
 }
 function renderOverview(app, c){
   setHeader(c.name, '#/', `<button data-act="csv" data-id="${c.id}">CSV</button>`);
-  const cats = c.categories.filter(k => c.assessments.some(a => a.catId === k.id));
-  const addBar = `<div class="row" style="margin-bottom:10px"><span class="muted">Neue Leistung:</span>${c.categories.map(k => `<button class="btn small sec" data-act="newAssess" data-cid="${c.id}" data-cat="${k.id}">+ ${esc(k.name)}</button>`).join('')}</div>`;
+  const L = layout(c);
+  const addBar = `<div class="row" style="margin-bottom:10px"><span class="muted">Neue Leistung:</span>${c.categories.map(k => `<button class="btn small sec" data-act="newAssess" data-cid="${c.id}" data-cat="${k.id}">+ ${esc(k.lessons ? k.name + ': Stunde' : k.name)}</button>`).join('')}</div>`;
   if (!c.students.length){ app.innerHTML = tabs(c,'o') + `<div class="card">Noch keine Schülerinnen und Schüler. <a href="#/k/${c.id}/einst">Kurs einrichten</a></div>`; return; }
-  const sw = c.categories.reduce((s,k) => s + (+k.weight||0), 0) || 1;
   let h1 = '<tr><th class="name" rowspan="2">Name</th>', h2 = '<tr>';
-  for (const k of cats){
-    const as = sortedAssess(c, k.id);
-    h1 += `<th class="cat" colspan="${as.length + 1}">${esc(k.name)} <span class="pill">${Math.round(100*(+k.weight||0)/sw)} %</span></th>`;
+  for (const col of L){
+    if (col.g){ h1 += `<th rowspan="2">Ø ${esc(col.g.name)} <span class="pill">${pct(col.g.weight, c.groups)} %</span></th>`; continue; }
+    const { k, as } = col;
+    h1 += `<th class="cat" colspan="${as.length + 1}">${esc(k.name)} <span class="pill">${catPct(c, k)} %</span></th>`;
     for (const a of as) h2 += `<th><a href="#/k/${c.id}/l/${a.id}">${esc(a.name)}<div class="d">${dDE(a.date)}${+a.weight !== 1 ? ' · ×' + String(a.weight).replace('.',',') : ''}</div></a></th>`;
     h2 += '<th>Ø</th>';
   }
@@ -197,16 +228,17 @@ function renderOverview(app, c){
   for (const s of c.students){
     const r = calc(c, s.id);
     body += `<tr><td class="name"><a href="#/k/${c.id}/s/${s.id}">${esc(s.name)}</a></td>`;
-    for (const k of cats){
-      for (const a of sortedAssess(c, k.id)) body += `<td class="g"><button data-act="cell" data-cid="${c.id}" data-aid="${a.id}" data-sid="${s.id}">${esc(a.grades[s.id] || '')}</button></td>`;
-      body += `<td class="avg">${fmt(r.cats[k.id].mean)}</td>`;
+    for (const col of L){
+      if (col.g){ body += `<td class="tot2">${fmt(r.groups[col.g.id].mean)}</td>`; continue; }
+      for (const a of col.as) body += `<td class="g"><button data-act="cell" data-cid="${c.id}" data-aid="${a.id}" data-sid="${s.id}">${esc(a.grades[s.id] || '')}</button></td>`;
+      body += `<td class="avg">${fmt(r.cats[col.k.id].mean)}</td>`;
     }
-    const fin = c.finals[s.id] || '';
-    body += `<td class="tot">${fmt(r.total)}</td><td class="avg">${r.total == null ? '–' : toTend(r.total) + ' / ' + toWhole(r.total)}</td>
-      <td class="fin"><select data-fin="${s.id}" data-cid="${c.id}"><option value=""></option>${[1,2,3,4,5,6].map(n => `<option ${fin == n ? 'selected' : ''}>${n}</option>`).join('')}</select></td></tr>`;
+    const fin = c.finals[s.id] ?? '';
+    body += `<td class="tot">${fmt(r.total)}</td><td class="avg">${sug(c, r.total)}</td>
+      <td class="fin"><select data-fin="${s.id}" data-cid="${c.id}"><option value=""></option>${finOpts(c).map(n => `<option ${fin !== '' && fin == n ? 'selected' : ''}>${n}</option>`).join('')}</select></td></tr>`;
   }
-  app.innerHTML = backupBanner() + tabs(c,'o') + addBar + (cats.length ? '' : '<div class="card muted">Noch keine Leistungen eingetragen.</div>') + `<div class="tw"><table><thead>${h1}${h2}</thead><tbody>${body}</tbody></table></div>
-    <p class="muted">Spaltenkopf antippen = Noten der Reihe nach eintragen. Vorschlag = Note mit Tendenz / ganze Note (x,5 wird zugunsten der Schülerin/des Schülers gerundet).</p>`;
+  app.innerHTML = backupBanner() + tabs(c,'o') + addBar + (L.length ? '' : '<div class="card muted">Noch keine Leistungen eingetragen.</div>') + `<div class="tw"><table><thead>${h1}${h2}</thead><tbody>${body}</tbody></table></div>
+    <p class="muted">Spaltenkopf antippen = Noten der Reihe nach eintragen. ${isP(c) ? 'Vorschlag = Punkte, ab x,5 aufgerundet; in Klammern die Note.' : 'Vorschlag = Note mit Tendenz / ganze Note (x,5 wird zugunsten der Schülerin/des Schülers gerundet).'}</p>`;
 }
 
 /* ---------- Erfassung einer Leistung ---------- */
@@ -226,15 +258,20 @@ function renderEntry(app, c, aid){
     <div class="row"><span class="muted grow">${graded} von ${st.length} eingetragen</span><button class="btn small danger" data-act="delAssess" data-cid="${c.id}" data-aid="${a.id}">Leistung löschen</button></div>
   </div>
   <div class="list">${st.map((s,i) => `<div class="st ${i===ui.sel?'sel':''}" data-act="pick" data-i="${i}"><span class="n">${esc(s.name)}</span><span class="v">${esc(a.grades[s.id] || '')}</span></div>`).join('')}</div>
-  <div class="pad"><div class="who">${cur ? esc(cur.name) : ''}</div>${padGrid(cur ? a.grades[cur.id] : '', 'entry')}</div>`;
+  <div class="pad"><div class="who">${cur ? esc(cur.name) : ''}</div>${padGrid(cur ? a.grades[cur.id] : '', 'entry', c)}</div>`;
   const el = app.querySelector('.st.sel'); if (el) el.scrollIntoView({ block:'nearest' });
   app._ctx = { c, a };
 }
-function padGrid(cur, mode){
+function padGrid(cur, mode, c){
+  const del = `<button class="x" data-act="g" data-mode="${mode}" data-g="">Löschen</button>`, skip = `<button class="x" data-act="skip" data-mode="${mode}">Weiter</button>`;
   let h = '<div class="grid">';
+  if (isP(c)){
+    for (let v = 15; v >= 0; v--) h += `<button class="${v % 3 === 2 ? 'b' : ''} ${cur === String(v) ? 'cur' : ''}" data-act="g" data-mode="${mode}" data-g="${v}">${v}</button>`;
+    return h + del + skip + '</div>';
+  }
   for (const suf of ['+','','-']) for (let n = 1; n <= 6; n++){
     const g = n + suf;
-    if (n === 6 && suf) { h += suf === '+' ? `<button class="x" data-act="g" data-mode="${mode}" data-g="">Löschen</button>` : `<button class="x" data-act="skip" data-mode="${mode}">Weiter</button>`; continue; }
+    if (n === 6 && suf) { h += suf === '+' ? del : skip; continue; }
     h += `<button class="${suf?'':'b'} ${cur===g?'cur':''}" data-act="g" data-mode="${mode}" data-g="${g}">${g.replace('-','−')}</button>`;
   }
   return h + '</div>';
@@ -246,8 +283,9 @@ function renderStudent(app, c, sid){
   setHeader(s.name, '#/k/' + c.id, '');
   const r = calc(c, sid);
   let h = `<div class="card row"><div class="grow"><div class="muted">Ø gesamt</div><div class="big">${fmt(r.total)}</div></div>
-    <div class="grow"><div class="muted">Vorschlag</div><div class="big">${r.total == null ? '–' : toTend(r.total) + ' / ' + toWhole(r.total)}</div></div>
-    <div class="grow"><div class="muted">Zeugnis</div><div class="big">${c.finals[sid] || '–'}</div></div></div>`;
+    <div class="grow"><div class="muted">Vorschlag</div><div class="big">${sug(c, r.total)}</div></div>
+    <div class="grow"><div class="muted">Zeugnis</div><div class="big">${c.finals[sid] ?? '–'}${isP(c) && c.finals[sid] != null ? ' P' : ''}</div></div></div>`;
+  if (grouped(c)) h += `<div class="card row">${c.groups.map(g => `<div class="grow"><div class="muted">Ø ${esc(g.name)}</div><div class="big">${fmt(r.groups[g.id].mean)}</div></div>`).join('')}</div>`;
   for (const k of c.categories){
     const as = sortedAssess(c, k.id); if (!as.length) continue;
     h += `<div class="card"><h2>${esc(k.name)} <span class="pill">Ø ${fmt(r.cats[k.id].mean)}</span></h2>` +
@@ -260,14 +298,18 @@ function renderStudent(app, c, sid){
 /* ---------- Kurs einrichten ---------- */
 function renderSettings(app, c){
   setHeader(c.name, '#/', '');
-  const sw = c.categories.reduce((s,k) => s + (+k.weight||0), 0);
+  const gr = grouped(c);
+  const gsel = k => gr ? `<select data-k="groupId" data-kid="${k.id}">${c.groups.map(g => `<option value="${g.id}" ${g.id === k.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : '';
   app.innerHTML = tabs(c,'e') + `
-  <div class="card"><h2>Kurs</h2>
+  <div class="card"><h2>Kurs <span class="pill">${isP(c) ? 'Sek II · Punkte 0–15' : 'Sek I · Noten 1–6'}</span></h2>
     <div class="row"><label class="f grow"><span>Name</span><input type="text" data-c="name" value="${esc(c.name)}"></label>
     <label class="f grow"><span>Schuljahr / Halbjahr</span><input type="text" data-c="term" value="${esc(c.term||'')}" placeholder="z. B. 2026/27 – 1. Hj."></label></div></div>
-  <div class="card cats"><h2>Kategorien und Gewichtung</h2>
-    <p class="muted" style="margin-top:0">Gewichte sind relativ (z. B. 50/50 oder 1/1). Kategorien ohne Noten werden bei einer Schülerin/einem Schüler nicht mitgerechnet, die übrigen werden hochgerechnet.</p>
-    ${c.categories.map(k => `<div class="c"><input type="text" data-k="name" data-kid="${k.id}" value="${esc(k.name)}"><input type="number" min="0" step="1" data-k="weight" data-kid="${k.id}" value="${k.weight}"><span class="muted">${sw ? Math.round(100*(+k.weight||0)/sw) : 0} %</span><button class="btn small danger" data-act="delCat" data-kid="${k.id}" data-cid="${c.id}" title="Löschen">×</button></div>`).join('')}
+  ${gr ? `<div class="card cats"><h2>Hauptkategorien</h2>
+    ${c.groups.map(g => `<div class="c"><input type="text" data-gname="${g.id}" value="${esc(g.name)}"><input type="number" min="0" step="1" data-gw="${g.id}" value="${g.weight}"><span class="muted">${pct(g.weight, c.groups)} %</span><button class="btn small danger" data-act="delGroup" data-gid="${g.id}" data-cid="${c.id}" title="Löschen">×</button></div>`).join('')}
+    <button class="btn small sec" data-act="addGroup" data-cid="${c.id}">+ Hauptkategorie</button></div>` : ''}
+  <div class="card cats"><h2>${gr ? 'Kategorien' : 'Kategorien und Gewichtung'}</h2>
+    <p class="muted" style="margin-top:0">Gewichte sind relativ (z. B. 50/50 oder 1/1)${gr ? ' und gelten innerhalb der Hauptkategorie' : ''}. Kategorien ohne Noten werden bei einer Schülerin/einem Schüler nicht mitgerechnet, die übrigen werden hochgerechnet.</p>
+    ${c.categories.map(k => `<div class="c${gr ? ' gr' : ''}"><input type="text" data-k="name" data-kid="${k.id}" value="${esc(k.name)}">${gsel(k)}<input type="number" min="0" step="1" data-k="weight" data-kid="${k.id}" value="${k.weight}"><span class="muted">${catPct(c, k)} %</span><button class="btn small danger" data-act="delCat" data-kid="${k.id}" data-cid="${c.id}" title="Löschen">×</button></div>`).join('')}
     <button class="btn small sec" data-act="addCat" data-cid="${c.id}">+ Kategorie</button></div>
   <div class="card"><h2>Schülerinnen und Schüler (${c.students.length})</h2>
     ${c.students.map(s => `<div class="sline"><input type="text" class="grow" data-s="${s.id}" value="${esc(s.name)}"><button class="btn small danger" data-act="delStudent" data-sid="${s.id}" data-cid="${c.id}">×</button></div>`).join('')}
@@ -277,7 +319,7 @@ function renderSettings(app, c){
     <button class="btn sec" data-act="dupCourse" data-cid="${c.id}">Für neues Halbjahr kopieren</button>
     <button class="btn sec" data-act="archive" data-cid="${c.id}">${c.archived ? 'Aus Archiv holen' : 'Archivieren'}</button>
     <button class="btn danger" data-act="delCourse" data-cid="${c.id}">Kurs löschen</button></div>
-    <p class="muted">Kopieren übernimmt Namen und Kategorien, aber keine Noten.</p></div>`;
+    <p class="muted">Kopieren übernimmt Namen, Kategorien und Gewichte, aber keine Noten.</p></div>`;
 }
 
 /* ---------- Modal für Einzelnote ---------- */
@@ -285,7 +327,7 @@ function openCell(cid, aid, sid){
   const c = course(cid), a = c.assessments.find(x => x.id === aid), s = c.students.find(x => x.id === sid);
   ui.modal = { cid, aid, sid };
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
-  m.innerHTML = `<div class="box"><div class="row" style="margin-bottom:8px"><b class="grow">${esc(s.name)} – ${esc(a.name)}</b><button class="btn small sec" data-act="closeModal">Schließen</button></div>${padGrid(a.grades[sid] || '', 'cell')}</div>`;
+  m.innerHTML = `<div class="box"><div class="row" style="margin-bottom:8px"><b class="grow">${esc(s.name)} – ${esc(a.name)}</b><button class="btn small sec" data-act="closeModal">Schließen</button></div>${padGrid(a.grades[sid] || '', 'cell', c)}</div>`;
   m.addEventListener('click', e => { if (e.target === m) closeModal(); });
   document.body.appendChild(m);
 }
@@ -365,24 +407,56 @@ async function backup(){
 function csv(c){
   const q = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; };
   const num = x => x == null ? '' : x.toFixed(2).replace('.', ',');
-  const cols = []; for (const k of c.categories){ for (const a of sortedAssess(c, k.id)) cols.push({ a }); cols.push({ k }); }
-  const head = ['Name', ...cols.map(x => x.a ? `${x.a.name} (${dDE(x.a.date)})` : 'Ø ' + x.k.name), 'Ø gesamt', 'Vorschlag', 'Zeugnis'];
+  const cols = [];
+  for (const col of layout(c)){ if (col.g){ cols.push({ g: col.g }); continue; } for (const a of col.as) cols.push({ a }); cols.push({ k: col.k }); }
+  const head = ['Name', ...cols.map(x => x.a ? `${x.a.name} (${dDE(x.a.date)})` : 'Ø ' + (x.k || x.g).name), 'Ø gesamt', 'Vorschlag', 'Zeugnis'];
   const rows = c.students.map(s => { const r = calc(c, s.id);
-    return [s.name, ...cols.map(x => x.a ? (x.a.grades[s.id] || '') : num(r.cats[x.k.id].mean)), num(r.total), r.total == null ? '' : toTend(r.total), c.finals[s.id] || '']; });
+    return [s.name, ...cols.map(x => x.a ? (x.a.grades[s.id] || '') : x.k ? num(r.cats[x.k.id].mean) : num(r.groups[x.g.id].mean)), num(r.total), r.total == null ? '' : sug(c, r.total), c.finals[s.id] ?? '']; });
   return '﻿' + [head, ...rows].map(r => r.map(q).join(';')).join('\r\n');
+}
+
+/* ---------- Kursvorlagen ---------- */
+function makeCourse(name, level){
+  const c = { id:uid(), name, level, term:'', students:[], categories:[], assessments:[], finals:{}, archived:false };
+  if (level === 'II'){
+    const gK = uid(), gS = uid(), kK = uid();
+    c.groups = [{ id:gK, name:'Klausuren', weight:50 }, { id:gS, name:'Sonstige Mitarbeit', weight:50 }];
+    c.categories = [{ id:kK, name:'Klausuren', weight:1, groupId:gK, keepAssess:true },
+      { id:uid(), name:'Quartal 1', weight:1, groupId:gS, lessons:true }, { id:uid(), name:'Quartal 2', weight:1, groupId:gS, lessons:true }];
+    c.assessments = [1,2].map(n => ({ id:uid(), catId:kK, name:'Klausur ' + n, date:'', weight:1, grades:{} }));
+  } else c.categories = DEFAULT_CATS.map(([n,w]) => ({ id:uid(), name:n, weight:w }));
+  return c;
+}
+function newCourseDialog(){
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal'; m.id = 'dlg';
+    m.innerHTML = `<div class="box"><h2>Neuer Kurs</h2>
+      <label class="f"><span>Name</span><input type="text" id="ncName" placeholder="z. B. 8b Chemie oder Q1 CH-GK"></label>
+      <label class="f"><span>Stufe</span><select id="ncLevel"><option value="I">Sek I (Klasse 5–10) · Noten 1–6</option><option value="II">Sek II (EF, Q1, Q2) · Punkte 0–15</option></select></label>
+      <p class="muted" id="ncInfo"></p>
+      <div class="row"><span class="grow"></span><button class="btn sec" id="ncCancel">Abbrechen</button><button class="btn" id="ncOk">Anlegen</button></div></div>`;
+    document.body.appendChild(m);
+    const info = () => m.querySelector('#ncInfo').textContent = m.querySelector('#ncLevel').value === 'II'
+      ? 'Vorlage: Klausuren 50 % (Klausur 1 und 2) und Sonstige Mitarbeit 50 % (Quartal 1 und 2, darin Stundennoten). Alles danach anpassbar.'
+      : 'Vorlage: Schriftliche Arbeiten, Mündliche Mitarbeit, Tests, Protokolle, Hausaufgaben. Alles danach anpassbar.';
+    info(); m.querySelector('#ncLevel').onchange = info;
+    setTimeout(() => m.querySelector('#ncName').focus(), 50);
+    const close = v => { m.remove(); res(v); };
+    m.querySelector('#ncCancel').onclick = () => close(null);
+    m.querySelector('#ncOk').onclick = () => { const n = m.querySelector('#ncName').value.trim(); if (!n) return; close({ name:n, level:m.querySelector('#ncLevel').value }); };
+  });
 }
 
 /* ---------- Aktionen ---------- */
 const A = {
   open: d => go('#/k/' + d.id),
-  newCourse(){
-    const name = prompt('Name des Kurses (z. B. 8b Chemie):'); if (!name || !name.trim()) return;
-    const c = { id:uid(), name:name.trim(), term:'', students:[], categories:DEFAULT_CATS.map(([n,w]) => ({ id:uid(), name:n, weight:w })), assessments:[], finals:{}, archived:false };
-    S.courses.push(c); save(); go('#/k/' + c.id + '/einst');
+  async newCourse(){
+    const r = await newCourseDialog(); if (!r) return;
+    const c = makeCourse(r.name, r.level); S.courses.push(c); save(); go('#/k/' + c.id + '/einst');
   },
   newAssess(d){
     const c = course(d.cid), k = c.categories.find(x => x.id === d.cat);
-    const a = { id:uid(), catId:k.id, name:`${k.name} ${sortedAssess(c, k.id).length + 1}`, date:today(), weight:1, grades:{} };
+    const a = { id:uid(), catId:k.id, name: k.lessons ? `Std. ${sortedAssess(c, k.id).length + 1}` : `${k.name} ${sortedAssess(c, k.id).length + 1}`, date:today(), weight:1, grades:{} };
     c.assessments.push(a); save(); go(`#/k/${c.id}/l/${a.id}`);
   },
   delAssess(d){
@@ -403,7 +477,14 @@ const A = {
   skip(d){ if (d.mode === 'cell') return closeModal(); const { c } = document.getElementById('app')._ctx; if (ui.sel < c.students.length - 1) ui.sel++; render(); },
   cell: d => openCell(d.cid, d.aid, d.sid),
   closeModal,
-  addCat(d){ course(d.cid).categories.push({ id:uid(), name:'Neue Kategorie', weight:0 }); save(); render(); },
+  addCat(d){ const c = course(d.cid); c.categories.push({ id:uid(), name:'Neue Kategorie', weight:0, groupId: grouped(c) ? c.groups[c.groups.length - 1].id : undefined }); save(); render(); },
+  addGroup(d){ course(d.cid).groups.push({ id:uid(), name:'Neue Hauptkategorie', weight:0 }); save(); render(); },
+  delGroup(d){
+    const c = course(d.cid);
+    if (c.categories.some(k => k.groupId === d.gid)) return alert('Erst die Kategorien dieser Hauptkategorie löschen oder einer anderen zuordnen.');
+    if (c.groups.length === 1) return alert('Mindestens eine Hauptkategorie wird benötigt.');
+    c.groups = c.groups.filter(g => g.id !== d.gid); save(); render();
+  },
   delCat(d){
     const c = course(d.cid), n = c.assessments.filter(a => a.catId === d.kid).length;
     if (!confirm(n ? `Kategorie mit ${n} Leistung(en) und allen Noten löschen?` : 'Kategorie löschen?')) return;
@@ -422,8 +503,12 @@ const A = {
   },
   dupCourse(d){
     const c = course(d.cid), name = prompt('Name des neuen Kurses:', c.name); if (!name) return;
-    const map = {}; const cats = c.categories.map(k => { const id = uid(); map[k.id] = id; return { id, name:k.name, weight:k.weight }; });
-    const n = { id:uid(), name, term:'', students:c.students.map(s => ({ id:uid(), name:s.name, note:'' })), categories:cats, assessments:[], finals:{}, archived:false };
+    const gmap = {}, kmap = {};
+    const groups = grouped(c) ? c.groups.map(g => { const id = uid(); gmap[g.id] = id; return { id, name:g.name, weight:g.weight }; }) : undefined;
+    const cats = c.categories.map(k => { const id = uid(); kmap[k.id] = id; return { ...k, id, groupId: k.groupId ? gmap[k.groupId] : undefined }; });
+    const assessments = c.assessments.filter(a => c.categories.find(k => k.id === a.catId)?.keepAssess)
+      .map(a => ({ id:uid(), catId:kmap[a.catId], name:a.name, date:'', weight:a.weight, grades:{} }));
+    const n = { id:uid(), name, level:c.level || 'I', term:'', students:c.students.map(s => ({ id:uid(), name:s.name, note:'' })), groups, categories:cats, assessments, finals:{}, archived:false };
     S.courses.push(n); save(); go('#/k/' + n.id + '/einst');
   },
   archive(d){ const c = course(d.cid); c.archived = !c.archived; save(); go('#/'); },
@@ -448,6 +533,8 @@ document.addEventListener('change', e => {
   if (!c) return;
   if (d.a){ const a = c.assessments.find(x => x.id === r[3]); a[d.a] = d.a === 'weight' ? Math.max(0, +t.value || 0) : t.value; save(); if (d.a === 'catId') render(); return; }
   if (d.c){ c[d.c] = t.value.trim(); save(); return; }
+  if (d.gname){ c.groups.find(g => g.id === d.gname).name = t.value.trim(); save(); render(); return; }
+  if (d.gw){ c.groups.find(g => g.id === d.gw).weight = Math.max(0, +t.value || 0); save(); render(); return; }
   if (d.k){ const k = c.categories.find(x => x.id === d.kid); k[d.k] = d.k === 'weight' ? Math.max(0, +t.value || 0) : t.value.trim(); save(); render(); return; }
   if (d.s){ const s = c.students.find(x => x.id === d.s); if (t.value.trim()) s.name = t.value.trim(); save(); return; }
 });
