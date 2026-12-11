@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notenerfassung</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Noten">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1f4e79">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--c:#1f4e79;--c2:#e8f0f8;--bd:#d0d7de;--bg:#f6f8fa;--warn:#fff4ce;--red:#b42318}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1d2125;-webkit-text-size-adjust:100%}
+button,select,input,textarea{font:inherit;touch-action:manipulation}
+header{position:sticky;top:0;z-index:10;background:var(--c);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:8px;min-height:52px}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 12px;min-height:40px}
+main{padding:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom));max-width:1400px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.btn{background:var(--c);color:#fff;border:0;border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+.btn.sec{background:#fff;color:var(--c);border:1px solid var(--c)}
+.btn.danger{background:#fff;color:var(--red);border:1px solid var(--red)}
+.btn.small{padding:6px 10px;min-height:36px;font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.muted{color:#656d76;font-size:14px}
+.banner{background:var(--warn);border:1px solid #e0c36a;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.course{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:16px;cursor:pointer}
+.course b{font-size:18px;display:block}
+input[type=text],input[type=number],input[type=date],select,textarea{border:1px solid var(--bd);border-radius:8px;padding:8px 10px;min-height:44px;background:#fff;width:100%}
+textarea{min-height:120px}
+label.f{display:block;margin-bottom:10px}
+label.f span{display:block;font-size:14px;color:#656d76;margin-bottom:2px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs a{padding:8px 14px;border-radius:8px;background:#fff;border:1px solid var(--bd);text-decoration:none;color:var(--c)}
+.tabs a.on{background:var(--c);color:#fff;border-color:var(--c)}
+.tw{overflow:auto;background:#fff;border:1px solid var(--bd);border-radius:10px;max-height:calc(100vh - 210px)}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+th,td{border-bottom:1px solid var(--bd);border-right:1px solid #eef0f2;padding:0;text-align:center;white-space:nowrap}
+th{background:#f0f3f6;font-size:13px;font-weight:600;position:sticky;top:0;z-index:2;padding:6px 8px}
+th.cat{top:0}
+thead tr:nth-child(2) th{top:31px}
+td.name,th.name{position:sticky;left:0;background:#fff;text-align:left;z-index:1;min-width:170px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+th.name{z-index:3;background:#f0f3f6}
+td.name a{display:block;padding:10px;color:inherit;text-decoration:none}
+td.g{min-width:52px}
+td.g button{width:100%;min-height:44px;border:0;background:transparent;cursor:pointer;font-weight:600}
+td.g button:active{background:var(--c2)}
+td.avg{background:var(--c2);padding:0 8px;font-size:14px;min-width:56px}
+td.tot{background:#dde8f3;font-weight:600;padding:0 8px}
+td.fin select{min-height:40px;border:0;background:transparent;font-weight:700;width:64px;text-align:center}
+th a{color:var(--c);text-decoration:none;display:block}
+th .d{font-weight:400;color:#656d76;font-size:11px}
+.addcol{color:var(--c);cursor:pointer;font-size:18px;background:none;border:0;padding:0 4px}
+/* Erfassung */
+.list{background:#fff;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-bottom:230px}
+.st{display:flex;align-items:center;padding:0 14px;min-height:52px;border-bottom:1px solid #eef0f2;cursor:pointer}
+.st:last-child{border-bottom:0}
+.st.sel{background:var(--c2);box-shadow:inset 4px 0 0 var(--c)}
+.st .n{flex:1}
+.st .v{font-weight:700;font-size:20px;min-width:44px;text-align:right}
+.pad{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--bd);padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 12px rgba(0,0,0,.06);z-index:20}
+.pad .who{text-align:center;font-weight:600;margin-bottom:6px;min-height:22px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-width:720px;margin:0 auto}
+.grid button{min-height:46px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-size:18px;font-weight:600;cursor:pointer}
+.grid button.b{background:var(--c2)}
+.grid button.cur{background:var(--c);color:#fff;border-color:var(--c)}
+.grid button.x{font-size:14px;font-weight:400}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.modal .box{background:#fff;border-radius:14px 14px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom));width:100%;max-width:760px}
+@media(min-width:700px){.modal{align-items:center}.modal .box{border-radius:14px}}
+.cats .c{display:grid;grid-template-columns:1fr 90px 60px 44px;gap:8px;align-items:center;margin-bottom:8px}
+.pill{display:inline-block;background:var(--c2);color:var(--c);border-radius:20px;padding:2px 10px;font-size:13px}
+.sline{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+h2{font-size:17px;margin:4px 0 10px}
+.big{font-size:28px;font-weight:700}
+</style>
+</head>
+<body>
+<header><button id="back" hidden>&#8249; Zurück</button><h1 id="title">Notenerfassung</h1><span id="hbtn"></span></header>
+<main id="app"></main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+"use strict";
+const KEY = 'notenerfassung-v1';
+const G = ['1+','1','1-','2+','2','2-','3+','3','3-','4+','4','4-','5+','5','5-','6'];
+const DEFAULT_CATS = [['Schriftliche Arbeiten',50],['Mündliche Mitarbeit',30],['Tests',10],['Protokolle',5],['Hausaufgaben',5]];
+
+let S = load();
+const ui = { sel: 0, modal: null };
+
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.courses)) return d; } catch(e){}
+  return { version:1, settings:{ tendenz:0.33 }, courses:[], meta:{ lastChange:0, lastBackup:0 } };
+}
+function save(){ S.meta.lastChange = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); }
+const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = x => x == null ? '–' : x.toFixed(2).replace('.', ',');
+const today = () => new Date().toISOString().slice(0,10);
+const dDE = d => d ? d.split('-').reverse().join('.') : '';
+const course = id => S.courses.find(c => c.id === id);
+
+/* ---------- Rechnen ---------- */
+function gval(g){ const b = +g[0], t = S.settings.tendenz; return g.length > 1 ? (g[1] === '+' ? b - t : b + t) : b; }
+function toTend(x){ x = Math.round(x*1e6)/1e6; let best = null, bd = 1e9; for (const g of G){ const d = Math.abs(gval(g) - x); if (d < bd - 1e-6){ bd = d; best = g; } } return best; }
+function toWhole(x){ x = Math.round(x*1e6)/1e6; return Math.min(6, Math.max(1, Math.ceil(x - 0.5 - 1e-9))); }
+function calc(c, sid){
+  const cats = {}; let sw = 0, sx = 0;
+  for (const cat of c.categories){
+    let w = 0, x = 0, n = 0;
+    for (const a of c.assessments) if (a.catId === cat.id){ const g = a.grades[sid]; if (g){ const aw = +a.weight || 1; w += aw; x += aw * gval(g); n++; } }
+    const m = w ? x / w : null;
+    cats[cat.id] = { mean: m, n };
+    if (m != null && +cat.weight > 0){ sw += +cat.weight; sx += +cat.weight * m; }
+  }
+  return { cats, total: sw ? sx / sw : null };
+}
+function sortedAssess(c, catId){ return c.assessments.filter(a => a.catId === catId).sort((a,b) => (a.date||'').localeCompare(b.date||'')); }
+
+/* ---------- Routing ---------- */
+function go(h){ location.hash = h; }
+window.addEventListener('hashchange', () => { ui.sel = 0; render(); });
+function route(){ return location.hash.replace(/^#\/?/, '').split('/').filter(Boolean); }
+
+function setHeader(title, back, extra){
+  document.getElementById('title').textContent = title;
+  const b = document.getElementById('back'); b.hidden = !back; b.onclick = () => go(back);
+  document.getElementById('hbtn').innerHTML = extra || '';
+}
+
+function render(){
+  const r = route(); const app = document.getElementById('app');
+  if (r[0] === 'k' && course(r[1])){
+    const c = course(r[1]);
+    if (r[2] === 'l') return renderEntry(app, c, r[3]);
+    if (r[2] === 's') return renderStudent(app, c, r[3]);
+    if (r[2] === 'einst') return renderSettings(app, c);
+    return renderOverview(app, c);
+  }
+  renderHome(app);
+}
+
+function backupBanner(){
+  const m = S.meta; if (!S.courses.length || m.lastChange <= m.lastBackup) return '';
+  const days = m.lastBackup ? Math.floor((Date.now() - m.lastBackup) / 864e5) : null;
+  if (days !== null && days < 7) return '';
+  return `<div class="banner"><span class="grow">${days === null ? 'Es wurde noch keine Sicherung angelegt.' : `Letzte Sicherung vor ${days} Tagen, seitdem gibt es Änderungen.`}</span><button class="btn small" data-act="backup">Jetzt sichern</button></div>`;
+}
+
+/* ---------- Startseite ---------- */
+function renderHome(app){
+  setHeader('Notenerfassung', null, '');
+  const act = S.courses.filter(c => !c.archived), arc = S.courses.filter(c => c.archived);
+  const card = c => `<div class="course" data-act="open" data-id="${c.id}"><b>${esc(c.name)}</b><span class="muted">${esc(c.term || '')} · ${c.students.length} SuS · ${c.assessments.length} Leistungen</span></div>`;
+  app.innerHTML = backupBanner() + `
+    <div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">Kurse</h2><button class="btn" data-act="newCourse">+ Neuer Kurs</button></div>
+    ${act.length ? `<div class="courses">${act.map(card).join('')}</div>` : '<div class="card muted">Noch keine Kurse angelegt.</div>'}
+    ${arc.length ? `<h2 style="margin-top:20px">Archiv</h2><div class="courses">${arc.map(card).join('')}</div>` : ''}
+    <div class="card" style="margin-top:20px">
+      <h2>Datensicherung</h2>
+      <p class="muted" style="margin-top:0">Alle Daten liegen nur auf diesem Gerät. „Sichern“ erzeugt eine mit Passwort verschlüsselte Datei, die du z.&nbsp;B. in der Nextcloud ablegst. „Laden“ ersetzt alle Daten in der App durch die Sicherung.</p>
+      <div class="row"><button class="btn" data-act="backup">Sichern</button><button class="btn sec" data-act="restore">Laden</button>
+      <span class="muted">Letzte Sicherung: ${S.meta.lastBackup ? new Date(S.meta.lastBackup).toLocaleString('de-DE') : 'noch nie'}</span></div>
+    </div>
+    <div class="card">
+      <h2>Einstellungen</h2>
+      <label class="f"><span>Wert der Tendenz (+/−)</span>
+      <select data-set="tendenz">${[0.25,0.3,0.33].map(v => `<option value="${v}" ${S.settings.tendenz == v ? 'selected' : ''}>${String(v).replace('.',',')} (2− = ${String(2+v).replace('.',',')})</option>`).join('')}</select></label>
+    </div>`;
+}
+
+/* ---------- Kursübersicht ---------- */
+function tabs(c, on){
+  return `<div class="tabs"><a href="#/k/${c.id}" class="${on==='o'?'on':''}">Übersicht</a><a href="#/k/${c.id}/einst" class="${on==='e'?'on':''}">Kurs einrichten</a></div>`;
+}
+function renderOverview(app, c){
+  setHeader(c.name, '#/', `<button data-act="csv" data-id="${c.id}">CSV</button>`);
+  const cats = c.categories.filter(k => c.assessments.some(a => a.catId === k.id));
+  const addBar = `<div class="row" style="margin-bottom:10px"><span class="muted">Neue Leistung:</span>${c.categories.map(k => `<button class="btn small sec" data-act="newAssess" data-cid="${c.id}" data-cat="${k.id}">+ ${esc(k.name)}</button>`).join('')}</div>`;
+  if (!c.students.length){ app.innerHTML = tabs(c,'o') + `<div class="card">Noch keine Schülerinnen und Schüler. <a href="#/k/${c.id}/einst">Kurs einrichten</a></div>`; return; }
+  const sw = c.categories.reduce((s,k) => s + (+k.weight||0), 0) || 1;
+  let h1 = '<tr><th class="name" rowspan="2">Name</th>', h2 = '<tr>';
+  for (const k of cats){
+    const as = sortedAssess(c, k.id);
+    h1 += `<th class="cat" colspan="${as.length + 1}">${esc(k.name)} <span class="pill">${Math.round(100*(+k.weight||0)/sw)} %</span></th>`;
+    for (const a of as) h2 += `<th><a href="#/k/${c.id}/l/${a.id}">${esc(a.name)}<div class="d">${dDE(a.date)}${+a.weight !== 1 ? ' · ×' + String(a.weight).replace('.',',') : ''}</div></a></th>`;
+    h2 += '<th>Ø</th>';
+  }
+  h1 += '<th rowspan="2">Ø gesamt</th><th rowspan="2">Vorschlag</th><th rowspan="2">Zeugnis</th></tr>'; h2 += '</tr>';
+  let body = '';
+  for (const s of c.students){
+    const r = calc(c, s.id);
+    body += `<tr><td class="name"><a href="#/k/${c.id}/s/${s.id}">${esc(s.name)}</a></td>`;
+    for (const k of cats){
+      for (const a of sortedAssess(c, k.id)) body += `<td class="g"><button data-act="cell" data-cid="${c.id}" data-aid="${a.id}" data-sid="${s.id}">${esc(a.grades[s.id] || '')}</button></td>`;
+      body += `<td class="avg">${fmt(r.cats[k.id].mean)}</td>`;
+    }
+    const fin = c.finals[s.id] || '';
+    body += `<td class="tot">${fmt(r.total)}</td><td class="avg">${r.total == null ? '–' : toTend(r.total) + ' / ' + toWhole(r.total)}</td>
+      <td class="fin"><select data-fin="${s.id}" data-cid="${c.id}"><option value=""></option>${[1,2,3,4,5,6].map(n => `<option ${fin == n ? 'selected' : ''}>${n}</option>`).join('')}</select></td></tr>`;
+  }
+  app.innerHTML = backupBanner() + tabs(c,'o') + addBar + (cats.length ? '' : '<div class="card muted">Noch keine Leistungen eingetragen.</div>') + `<div class="tw"><table><thead>${h1}${h2}</thead><tbody>${body}</tbody></table></div>
+    <p class="muted">Spaltenkopf antippen = Noten der Reihe nach eintragen. Vorschlag = Note mit Tendenz / ganze Note (x,5 wird zugunsten der Schülerin/des Schülers gerundet).</p>`;
+}
+
+/* ---------- Erfassung einer Leistung ---------- */
+function renderEntry(app, c, aid){
+  const a = c.assessments.find(x => x.id === aid); if (!a) return go('#/k/' + c.id);
+  setHeader(c.name, '#/k/' + c.id, '');
+  const st = c.students; if (ui.sel >= st.length) ui.sel = st.length - 1;
+  const cur = st[ui.sel];
+  const graded = st.filter(s => a.grades[s.id]).length;
+  app.innerHTML = `<div class="card">
+    <div class="row">
+      <label class="f grow" style="min-width:180px"><span>Bezeichnung</span><input type="text" data-a="name" value="${esc(a.name)}"></label>
+      <label class="f" style="width:170px"><span>Datum</span><input type="date" data-a="date" value="${esc(a.date)}"></label>
+      <label class="f" style="width:110px"><span>Gewicht</span><input type="number" min="0" step="0.5" data-a="weight" value="${a.weight}"></label>
+      <label class="f" style="width:220px"><span>Kategorie</span><select data-a="catId">${c.categories.map(k => `<option value="${k.id}" ${k.id===a.catId?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label>
+    </div>
+    <div class="row"><span class="muted grow">${graded} von ${st.length} eingetragen</span><button class="btn small danger" data-act="delAssess" data-cid="${c.id}" data-aid="${a.id}">Leistung löschen</button></div>
+  </div>
+  <div class="list">${st.map((s,i) => `<div class="st ${i===ui.sel?'sel':''}" data-act="pick" data-i="${i}"><span class="n">${esc(s.name)}</span><span class="v">${esc(a.grades[s.id] || '')}</span></div>`).join('')}</div>
+  <div class="pad"><div class="who">${cur ? esc(cur.name) : ''}</div>${padGrid(cur ? a.grades[cur.id] : '', 'entry')}</div>`;
+  const el = app.querySelector('.st.sel'); if (el) el.scrollIntoView({ block:'nearest' });
+  app._ctx = { c, a };
+}
+function padGrid(cur, mode){
+  let h = '<div class="grid">';
+  for (const suf of ['+','','-']) for (let n = 1; n <= 6; n++){
+    const g = n + suf;
+    if (n === 6 && suf) { h += suf === '+' ? `<button class="x" data-act="g" data-mode="${mode}" data-g="">Löschen</button>` : `<button class="x" data-act="skip" data-mode="${mode}">Weiter</button>`; continue; }
+    h += `<button class="${suf?'':'b'} ${cur===g?'cur':''}" data-act="g" data-mode="${mode}" data-g="${g}">${g.replace('-','−')}</button>`;
+  }
+  return h + '</div>';
+}
+
+/* ---------- Schüleransicht ---------- */
+function renderStudent(app, c, sid){
+  const s = c.students.find(x => x.id === sid); if (!s) return go('#/k/' + c.id);
+  setHeader(s.name, '#/k/' + c.id, '');
+  const r = calc(c, sid);
+  let h = `<div class="card row"><div class="grow"><div class="muted">Ø gesamt</div><div class="big">${fmt(r.total)}</div></div>
+    <div class="grow"><div class="muted">Vorschlag</div><div class="big">${r.total == null ? '–' : toTend(r.total) + ' / ' + toWhole(r.total)}</div></div>
+    <div class="grow"><div class="muted">Zeugnis</div><div class="big">${c.finals[sid] || '–'}</div></div></div>`;
+  for (const k of c.categories){
+    const as = sortedAssess(c, k.id); if (!as.length) continue;
+    h += `<div class="card"><h2>${esc(k.name)} <span class="pill">Ø ${fmt(r.cats[k.id].mean)}</span></h2>` +
+      as.map(a => `<div class="sline"><span class="grow">${esc(a.name)} <span class="muted">${dDE(a.date)}</span></span><b>${esc(a.grades[sid] || '–')}</b></div>`).join('') + '</div>';
+  }
+  h += `<div class="card"><h2>Notizen</h2><textarea data-note="${sid}" data-cid="${c.id}" placeholder="Beobachtungen, Absprachen …">${esc(s.note || '')}</textarea></div>`;
+  app.innerHTML = h;
+}
+
+/* ---------- Kurs einrichten ---------- */
+function renderSettings(app, c){
+  setHeader(c.name, '#/', '');
+  const sw = c.categories.reduce((s,k) => s + (+k.weight||0), 0);
+  app.innerHTML = tabs(c,'e') + `
+  <div class="card"><h2>Kurs</h2>
+    <div class="row"><label class="f grow"><span>Name</span><input type="text" data-c="name" value="${esc(c.name)}"></label>
+    <label class="f grow"><span>Schuljahr / Halbjahr</span><input type="text" data-c="term" value="${esc(c.term||'')}" placeholder="z. B. 2026/27 – 1. Hj."></label></div></div>
+  <div class="card cats"><h2>Kategorien und Gewichtung</h2>
+    <p class="muted" style="margin-top:0">Gewichte sind relativ (z. B. 50/50 oder 1/1). Kategorien ohne Noten werden bei einer Schülerin/einem Schüler nicht mitgerechnet, die übrigen werden hochgerechnet.</p>
+    ${c.categories.map(k => `<div class="c"><input type="text" data-k="name" data-kid="${k.id}" value="${esc(k.name)}"><input type="number" min="0" step="1" data-k="weight" data-kid="${k.id}" value="${k.weight}"><span class="muted">${sw ? Math.round(100*(+k.weight||0)/sw) : 0} %</span><button class="btn small danger" data-act="delCat" data-kid="${k.id}" data-cid="${c.id}" title="Löschen">×</button></div>`).join('')}
+    <button class="btn small sec" data-act="addCat" data-cid="${c.id}">+ Kategorie</button></div>
+  <div class="card"><h2>Schülerinnen und Schüler (${c.students.length})</h2>
+    ${c.students.map(s => `<div class="sline"><input type="text" class="grow" data-s="${s.id}" value="${esc(s.name)}"><button class="btn small danger" data-act="delStudent" data-sid="${s.id}" data-cid="${c.id}">×</button></div>`).join('')}
+    <label class="f" style="margin-top:12px"><span>Hinzufügen – ein Name pro Zeile (z. B. aus einer Liste einfügen)</span><textarea id="newStudents" placeholder="Nachname, Vorname"></textarea></label>
+    <div class="row"><button class="btn" data-act="addStudents" data-cid="${c.id}">Hinzufügen</button><button class="btn sec" data-act="sortStudents" data-cid="${c.id}">Alphabetisch sortieren</button></div></div>
+  <div class="card"><h2>Kurs verwalten</h2><div class="row">
+    <button class="btn sec" data-act="dupCourse" data-cid="${c.id}">Für neues Halbjahr kopieren</button>
+    <button class="btn sec" data-act="archive" data-cid="${c.id}">${c.archived ? 'Aus Archiv holen' : 'Archivieren'}</button>
+    <button class="btn danger" data-act="delCourse" data-cid="${c.id}">Kurs löschen</button></div>
+    <p class="muted">Kopieren übernimmt Namen und Kategorien, aber keine Noten.</p></div>`;
+}
+
+/* ---------- Modal für Einzelnote ---------- */
+function openCell(cid, aid, sid){
+  const c = course(cid), a = c.assessments.find(x => x.id === aid), s = c.students.find(x => x.id === sid);
+  ui.modal = { cid, aid, sid };
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
+  m.innerHTML = `<div class="box"><div class="row" style="margin-bottom:8px"><b class="grow">${esc(s.name)} – ${esc(a.name)}</b><button class="btn small sec" data-act="closeModal">Schließen</button></div>${padGrid(a.grades[sid] || '', 'cell')}</div>`;
+  m.addEventListener('click', e => { if (e.target === m) closeModal(); });
+  document.body.appendChild(m);
+}
+function closeModal(){ const m = document.getElementById('modal'); if (m) m.remove(); ui.modal = null; }
+
+/* ---------- Export ---------- */
+async function shareOrDownload(name, text, type){
+  const blob = new Blob([text], { type });
+  const file = new File([blob], name, { type });
+  if (navigator.canShare && navigator.canShare({ files:[file] })){
+    try { await navigator.share({ files:[file] }); return true; }
+    catch(e){ if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+/* ---------- Verschlüsselung (AES-GCM, Schlüssel per PBKDF2) ---------- */
+const ITER = 310000;
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pw, salt, iter){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name:'PBKDF2', hash:'SHA-256', salt, iterations:iter }, base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+}
+async function encrypt(text, pw){
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, await deriveKey(pw, salt, ITER), new TextEncoder().encode(text));
+  return JSON.stringify({ format:'notenerfassung-verschluesselt', v:1, kdf:'PBKDF2-SHA256', iter:ITER, salt:b64(salt), iv:b64(iv), data:b64(new Uint8Array(ct)) });
+}
+async function decrypt(o, pw){
+  const key = await deriveKey(pw, unb64(o.salt), o.iter);
+  const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:unb64(o.iv) }, key, unb64(o.data));
+  return new TextDecoder().decode(pt);
+}
+
+/* Dialog: liefert Promise mit Passwort oder null */
+function dialog({ title, text, confirm2, okText, onOk }){
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal'; m.id = 'dlg';
+    m.innerHTML = `<div class="box"><h2>${title}</h2><p class="muted" style="margin-top:0">${text}</p>
+      ${onOk ? '' : `<label class="f"><span>Passwort</span><input type="password" id="pw1" autocomplete="off"></label>
+      ${confirm2 ? '<label class="f"><span>Passwort wiederholen</span><input type="password" id="pw2" autocomplete="off"></label>' : ''}`}
+      <div class="muted" id="pwErr" style="color:var(--red);min-height:20px"></div>
+      <div class="row"><span class="grow"></span><button class="btn sec" id="dCancel">Abbrechen</button><button class="btn" id="dOk">${okText || 'OK'}</button></div></div>`;
+    document.body.appendChild(m);
+    const close = v => { m.remove(); res(v); };
+    const p1 = m.querySelector('#pw1'); if (p1) setTimeout(() => p1.focus(), 50);
+    m.querySelector('#dCancel').onclick = () => close(null);
+    const ok = async () => {
+      if (onOk){ await onOk(); return close(true); }
+      const a = p1.value, b = confirm2 ? m.querySelector('#pw2').value : a, err = m.querySelector('#pwErr');
+      if (confirm2 && a.length < 8) return err.textContent = 'Mindestens 8 Zeichen.';
+      if (!a) return err.textContent = 'Bitte Passwort eingeben.';
+      if (a !== b) return err.textContent = 'Die Passwörter stimmen nicht überein.';
+      close(a);
+    };
+    m.querySelector('#dOk').onclick = ok;
+    m.addEventListener('keydown', e => { if (e.key === 'Enter' && !onOk) ok(); });
+  });
+}
+
+async function backup(){
+  if (!window.crypto || !crypto.subtle){ alert('Verschlüsselung ist hier nicht verfügbar (Seite muss über https laufen).'); return; }
+  const pw = await dialog({ title:'Sicherung verschlüsseln', confirm2:true, okText:'Verschlüsseln',
+    text:'Die Sicherungsdatei wird mit diesem Passwort verschlüsselt. Ohne das Passwort lässt sie sich nicht wiederherstellen – auch nicht von mir. Gut merken oder sicher notieren.' });
+  if (!pw) return;
+  const data = await encrypt(JSON.stringify(S), pw);
+  // zweiter Klick nötig: iPadOS erlaubt das Teilen-Menü nur direkt nach einer Berührung
+  await dialog({ title:'Sicherung bereit', okText:'Speichern',
+    text:'Die Datei ist verschlüsselt. Im nächsten Schritt „In Dateien sichern“ wählen und den Nextcloud-Ordner auswählen.',
+    onOk: async () => {
+      const ok = await shareOrDownload(`Noten-Sicherung-${today()}.json`, data, 'application/json');
+      if (ok){ S.meta.lastBackup = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); render(); }
+    } });
+}
+function csv(c){
+  const q = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; };
+  const num = x => x == null ? '' : x.toFixed(2).replace('.', ',');
+  const cols = []; for (const k of c.categories){ for (const a of sortedAssess(c, k.id)) cols.push({ a }); cols.push({ k }); }
+  const head = ['Name', ...cols.map(x => x.a ? `${x.a.name} (${dDE(x.a.date)})` : 'Ø ' + x.k.name), 'Ø gesamt', 'Vorschlag', 'Zeugnis'];
+  const rows = c.students.map(s => { const r = calc(c, s.id);
+    return [s.name, ...cols.map(x => x.a ? (x.a.grades[s.id] || '') : num(r.cats[x.k.id].mean)), num(r.total), r.total == null ? '' : toTend(r.total), c.finals[s.id] || '']; });
+  return '﻿' + [head, ...rows].map(r => r.map(q).join(';')).join('\r\n');
+}
+
+/* ---------- Aktionen ---------- */
+const A = {
+  open: d => go('#/k/' + d.id),
+  newCourse(){
+    const name = prompt('Name des Kurses (z. B. 8b Chemie):'); if (!name || !name.trim()) return;
+    const c = { id:uid(), name:name.trim(), term:'', students:[], categories:DEFAULT_CATS.map(([n,w]) => ({ id:uid(), name:n, weight:w })), assessments:[], finals:{}, archived:false };
+    S.courses.push(c); save(); go('#/k/' + c.id + '/einst');
+  },
+  newAssess(d){
+    const c = course(d.cid), k = c.categories.find(x => x.id === d.cat);
+    const a = { id:uid(), catId:k.id, name:`${k.name} ${sortedAssess(c, k.id).length + 1}`, date:today(), weight:1, grades:{} };
+    c.assessments.push(a); save(); go(`#/k/${c.id}/l/${a.id}`);
+  },
+  delAssess(d){
+    const c = course(d.cid); if (!confirm('Diese Leistung mit allen Noten löschen?')) return;
+    c.assessments = c.assessments.filter(a => a.id !== d.aid); save(); go('#/k/' + c.id);
+  },
+  pick(d){ ui.sel = +d.i; render(); },
+  g(d){
+    if (d.mode === 'cell'){
+      const { cid, aid, sid } = ui.modal; const a = course(cid).assessments.find(x => x.id === aid);
+      if (d.g) a.grades[sid] = d.g; else delete a.grades[sid];
+      save(); closeModal(); render(); return;
+    }
+    const { c, a } = document.getElementById('app')._ctx; const s = c.students[ui.sel]; if (!s) return;
+    if (d.g) a.grades[s.id] = d.g; else delete a.grades[s.id];
+    save(); if (d.g && ui.sel < c.students.length - 1) ui.sel++; render();
+  },
+  skip(d){ if (d.mode === 'cell') return closeModal(); const { c } = document.getElementById('app')._ctx; if (ui.sel < c.students.length - 1) ui.sel++; render(); },
+  cell: d => openCell(d.cid, d.aid, d.sid),
+  closeModal,
+  addCat(d){ course(d.cid).categories.push({ id:uid(), name:'Neue Kategorie', weight:0 }); save(); render(); },
+  delCat(d){
+    const c = course(d.cid), n = c.assessments.filter(a => a.catId === d.kid).length;
+    if (!confirm(n ? `Kategorie mit ${n} Leistung(en) und allen Noten löschen?` : 'Kategorie löschen?')) return;
+    c.categories = c.categories.filter(k => k.id !== d.kid); c.assessments = c.assessments.filter(a => a.catId !== d.kid); save(); render();
+  },
+  addStudents(d){
+    const c = course(d.cid), t = document.getElementById('newStudents').value;
+    t.split(/\r?\n/).map(x => x.replace(/\t/g,' ').trim()).filter(Boolean).forEach(n => c.students.push({ id:uid(), name:n, note:'' }));
+    save(); render();
+  },
+  sortStudents(d){ course(d.cid).students.sort((a,b) => a.name.localeCompare(b.name, 'de')); save(); render(); },
+  delStudent(d){
+    const c = course(d.cid), s = c.students.find(x => x.id === d.sid);
+    if (!confirm(`${s.name} mit allen Noten löschen?`)) return;
+    c.students = c.students.filter(x => x.id !== d.sid); c.assessments.forEach(a => delete a.grades[d.sid]); delete c.finals[d.sid]; save(); render();
+  },
+  dupCourse(d){
+    const c = course(d.cid), name = prompt('Name des neuen Kurses:', c.name); if (!name) return;
+    const map = {}; const cats = c.categories.map(k => { const id = uid(); map[k.id] = id; return { id, name:k.name, weight:k.weight }; });
+    const n = { id:uid(), name, term:'', students:c.students.map(s => ({ id:uid(), name:s.name, note:'' })), categories:cats, assessments:[], finals:{}, archived:false };
+    S.courses.push(n); save(); go('#/k/' + n.id + '/einst');
+  },
+  archive(d){ const c = course(d.cid); c.archived = !c.archived; save(); go('#/'); },
+  delCourse(d){
+    const c = course(d.cid); const t = prompt(`Zum Löschen den Kursnamen eingeben: ${c.name}`);
+    if (t !== c.name) return; S.courses = S.courses.filter(x => x.id !== c.id); save(); go('#/');
+  },
+  backup,
+  restore(){ document.getElementById('file').click(); },
+  async csv(d){ const c = course(d.id); await shareOrDownload(`${c.name.replace(/[^\wäöüÄÖÜß -]/g,'')}-${today()}.csv`, csv(c), 'text/csv'); }
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const f = A[el.dataset.act]; if (f){ e.preventDefault(); f(el.dataset); }
+});
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset, r = route(), c = r[0] === 'k' ? course(r[1]) : null;
+  if (d.set){ S.settings[d.set] = +t.value; save(); render(); return; }
+  if (d.fin){ const cc = course(d.cid); if (t.value) cc.finals[d.fin] = t.value; else delete cc.finals[d.fin]; save(); return; }
+  if (d.note){ course(d.cid).students.find(s => s.id === d.note).note = t.value; save(); return; }
+  if (!c) return;
+  if (d.a){ const a = c.assessments.find(x => x.id === r[3]); a[d.a] = d.a === 'weight' ? Math.max(0, +t.value || 0) : t.value; save(); if (d.a === 'catId') render(); return; }
+  if (d.c){ c[d.c] = t.value.trim(); save(); return; }
+  if (d.k){ const k = c.categories.find(x => x.id === d.kid); k[d.k] = d.k === 'weight' ? Math.max(0, +t.value || 0) : t.value.trim(); save(); render(); return; }
+  if (d.s){ const s = c.students.find(x => x.id === d.s); if (t.value.trim()) s.name = t.value.trim(); save(); return; }
+});
+document.getElementById('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    let d = JSON.parse(await f.text());
+    if (d && d.format === 'notenerfassung-verschluesselt'){
+      const pw = await dialog({ title:'Sicherung laden', text:'Passwort der Sicherungsdatei eingeben.', okText:'Entschlüsseln' });
+      if (!pw) return;
+      try { d = JSON.parse(await decrypt(d, pw)); } catch(e){ throw new Error('Passwort falsch oder Datei beschädigt.'); }
+    }
+    if (!d || !Array.isArray(d.courses)) throw new Error('Keine gültige Sicherung');
+    if (!confirm(`Sicherung mit ${d.courses.length} Kurs(en) laden? Alle aktuellen Daten in der App werden ersetzt.`)) return;
+    d.meta = d.meta || {}; d.settings = d.settings || { tendenz:0.33 };
+    S = d; S.meta.lastBackup = Date.now(); save(); S.meta.lastBackup = S.meta.lastChange; localStorage.setItem(KEY, JSON.stringify(S)); go('#/'); render();
+  } catch(err){ alert('Die Datei konnte nicht geladen werden: ' + err.message); }
+});
+
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+render();
+</script>
+</body>
+</html>
