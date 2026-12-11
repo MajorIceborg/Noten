@@ -56,6 +56,7 @@ td.tot{background:#dde8f3;font-weight:600;padding:0 8px}
 td.avg button{width:100%;min-height:44px;border:0;background:transparent;cursor:pointer;font:inherit;color:inherit}
 td.avg.set{background:#fff3cd}
 td.avg .d,.sline .d{font-size:11px;color:#656d76;font-weight:400}
+[hidden]{display:none!important}
 .setg{font-weight:700;color:#8a5a00}
 td.fin select{min-height:40px;border:0;background:transparent;font-weight:700;width:64px;text-align:center}
 th a{color:var(--c);text-decoration:none;display:block}
@@ -341,12 +342,13 @@ function renderStudent(app, c, sid){
 /* ---------- Kurs einrichten ---------- */
 function renderSettings(app, c){
   setHeader(c.name, '#/', '');
-  const gr = grouped(c);
+  const gr = grouped(c), tp = termParts(c.term);
   const gsel = k => gr ? `<select data-k="groupId" data-kid="${k.id}">${c.groups.map(g => `<option value="${g.id}" ${g.id === k.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : '';
   app.innerHTML = tabs(c,'e') + `
   <div class="card"><h2>Kurs <span class="pill">${isII(c) ? 'Sek II · Noten mit Tendenz, Zeugnis mit Punkten' : 'Sek I · Noten 1–6'}</span></h2>
     <div class="row"><label class="f grow"><span>Name</span><input type="text" data-c="name" value="${esc(c.name)}"></label>
-    <label class="f grow"><span>Schuljahr / Halbjahr</span><input type="text" data-c="term" value="${esc(c.term||'')}" placeholder="z. B. 2026/27 – 1. Hj."></label></div></div>
+    <label class="f"><span>Schuljahr</span><select data-term="y">${opts(yearOpts(tp.y), tp.y, true)}</select></label>
+    <label class="f"><span>Halbjahr</span><select data-term="h"><option value="">–</option>${['1','2'].map(h => `<option value="${h}" ${h === tp.h ? 'selected' : ''}>${h}. Halbjahr</option>`).join('')}</select></label></div></div>
   ${gr ? `<div class="card cats"><h2>Hauptkategorien</h2>
     ${c.groups.map(g => `<div class="c"><input type="text" data-gname="${g.id}" value="${esc(g.name)}"><input type="number" min="0" step="1" data-gw="${g.id}" value="${g.weight}"><span class="muted">${pct(g.weight, c.groups)} %</span><button class="btn small danger" data-act="delGroup" data-gid="${g.id}" data-cid="${c.id}" title="Löschen">×</button></div>`).join('')}
     <button class="btn small sec" data-act="addGroup" data-cid="${c.id}">+ Hauptkategorie</button></div>` : ''}
@@ -499,6 +501,15 @@ function compareDialog(d, bs, ls, hasLocal){
   });
 }
 
+/* ---------- Schuljahr und Halbjahr ---------- */
+const syStr = y => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+function curTerm(){ const d = new Date(), m = d.getMonth() + 1, y = d.getFullYear(); return { y: syStr(m >= 8 ? y : y - 1), h: m >= 2 && m <= 7 ? '2' : '1' }; }
+const termStr = (y, h) => y ? y + (h ? ` – ${h}. Hj.` : '') : (h ? `${h}. Hj.` : '');
+function termParts(t){ const m = /(\d{4}\/\d{2})/.exec(t || ''), h = /([12])\.\s*Hj/.exec(t || ''); return { y: m ? m[1] : '', h: h ? h[1] : '' }; }
+function yearOpts(sel){ const y0 = +curTerm().y.slice(0, 4), ys = []; for (let y = y0 - 1; y <= y0 + 2; y++) ys.push(syStr(y)); if (sel && !ys.includes(sel)) ys.unshift(sel); return ys; }
+const opts = (list, sel, empty) => (empty ? '<option value="">–</option>' : '') + list.map(v => `<option ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
+function nextTerm(t){ const { y, h } = termParts(t); if (!y) return ''; return h === '1' ? termStr(y, '2') : termStr(syStr(+y.slice(0, 4) + 1), '1'); }
+
 /* ---------- Kursvorlagen ---------- */
 function makeCourse(name, level){
   const c = { id:uid(), name, level, scale:'note', term:'', students:[], categories:[], assessments:[], finals:{}, archived:false };
@@ -513,21 +524,44 @@ function makeCourse(name, level){
 }
 function newCourseDialog(){
   return new Promise(res => {
+    const t = curTerm();
     const m = document.createElement('div'); m.className = 'modal'; m.id = 'dlg';
     m.innerHTML = `<div class="box"><h2>Neuer Kurs</h2>
-      <label class="f"><span>Name</span><input type="text" id="ncName" placeholder="z. B. 8b Chemie oder Q1 CH-GK"></label>
-      <label class="f"><span>Stufe</span><select id="ncLevel"><option value="I">Sek I (Klasse 5–10) · Noten 1–6</option><option value="II">Sek II (EF, Q1, Q2) · Noten mit Tendenz, Zeugnis mit Punkten</option></select></label>
+      <label class="f"><span>Stufe</span><select id="ncLevel"><option value="I">Sek I (Klasse 5–10) · Noten 1–6</option><option value="II">Sek II (EPh, Q1, Q2) · Noten mit Tendenz, Zeugnis mit Punkten</option></select></label>
+      <div class="row"><label class="f grow"><span>Schuljahr</span><select id="ncYear">${opts(yearOpts(t.y), t.y)}</select></label>
+        <label class="f grow"><span>Halbjahr</span><select id="ncHalf">${['1','2'].map(h => `<option value="${h}" ${h === t.h ? 'selected' : ''}>${h}. Halbjahr</option>`).join('')}</select></label></div>
+      <div class="row" id="ncI"><label class="f grow"><span>Jahrgang</span><select id="ncGrade">${opts(['5','6','7','8','9','10'], '5')}</select></label>
+        <label class="f grow"><span>Klasse</span><select id="ncCls">${opts(['a','b','c','d','e'], 'a')}</select></label></div>
+      <div class="row" id="ncII" hidden><label class="f grow"><span>Jahrgang</span><select id="ncStage">${opts(['EPh','Q1','Q2'], 'EPh')}</select></label>
+        <label class="f grow"><span>Kursart</span><select id="ncKind">${opts(['GK','LK'], 'GK')}</select></label></div>
+      <label class="f"><span id="ncSubjL">Fach (optional)</span><input type="text" id="ncSubj" placeholder="z. B. Chemie"></label>
+      <label class="f"><span>Name des Kurses (wird automatisch gebildet, änderbar, z. B. für Parallelkurse)</span><input type="text" id="ncName"></label>
       <p class="muted" id="ncInfo"></p>
       <div class="row"><span class="grow"></span><button class="btn sec" id="ncCancel">Abbrechen</button><button class="btn" id="ncOk">Anlegen</button></div></div>`;
     document.body.appendChild(m);
-    const info = () => m.querySelector('#ncInfo').textContent = m.querySelector('#ncLevel').value === 'II'
-      ? 'Vorlage: Klausuren 50 % (Klausur 1 und 2) und Sonstige Mitarbeit 50 % (Quartal 1 und 2, darin Stundennoten). Alles danach anpassbar.'
-      : 'Vorlage: Schriftliche Arbeiten, Mündliche Mitarbeit, Tests, Protokolle, Hausaufgaben. Alles danach anpassbar.';
-    info(); m.querySelector('#ncLevel').onchange = info;
-    setTimeout(() => m.querySelector('#ncName').focus(), 50);
+    const $ = id => m.querySelector('#' + id), II = () => $('ncLevel').value === 'II';
+    let manual = false;
+    const auto = () => { const f = $('ncSubj').value.trim();
+      return II() ? [$('ncStage').value, f, $('ncKind').value].filter(Boolean).join(' ') : $('ncGrade').value + $('ncCls').value + (f ? ' ' + f : ''); };
+    const upd = () => {
+      $('ncI').hidden = II(); $('ncII').hidden = !II(); $('ncSubjL').textContent = II() ? 'Fach' : 'Fach (optional)';
+      if (!manual) $('ncName').value = auto();
+      $('ncInfo').textContent = II()
+        ? 'Vorlage: Klausuren 50 % (Klausur 1 und 2) und Sonstige Mitarbeit 50 % (Quartal 1 und 2, darin Stundennoten). Alles danach anpassbar.'
+        : 'Vorlage: Schriftliche Arbeiten, Mündliche Mitarbeit, Tests, Protokolle, Hausaufgaben. Alles danach anpassbar.';
+    };
+    m.querySelectorAll('select').forEach(x => x.onchange = upd); $('ncSubj').oninput = upd;
+    $('ncName').oninput = () => { manual = $('ncName').value.trim() !== '' && $('ncName').value !== auto(); };
+    upd();
     const close = v => { m.remove(); res(v); };
-    m.querySelector('#ncCancel').onclick = () => close(null);
-    m.querySelector('#ncOk').onclick = () => { const n = m.querySelector('#ncName').value.trim(); if (!n) return; close({ name:n, level:m.querySelector('#ncLevel').value }); };
+    $('ncCancel').onclick = () => close(null);
+    $('ncOk').onclick = () => {
+      const n = $('ncName').value.trim(), f = $('ncSubj').value.trim();
+      if (II() && !f){ $('ncSubj').focus(); return alert('Bitte das Fach eingeben.'); }
+      if (!n) return;
+      close({ name:n, level:$('ncLevel').value, term: termStr($('ncYear').value, $('ncHalf').value), subject: f,
+        ...(II() ? { stage:$('ncStage').value, kind:$('ncKind').value } : { grade:$('ncGrade').value, cls:$('ncCls').value }) });
+    };
   });
 }
 
@@ -536,7 +570,7 @@ const A = {
   open: d => go('#/k/' + d.id),
   async newCourse(){
     const r = await newCourseDialog(); if (!r) return;
-    const c = makeCourse(r.name, r.level); S.courses.push(c); save(); go('#/k/' + c.id + '/einst');
+    const { name, level, ...info } = r, c = Object.assign(makeCourse(name, level), info); S.courses.push(c); save(); go('#/k/' + c.id + '/einst');
   },
   newAssess(d){
     const c = course(d.cid), k = c.categories.find(x => x.id === d.cat);
@@ -598,7 +632,8 @@ const A = {
     const cats = c.categories.map(k => { const id = uid(); kmap[k.id] = id; return { ...k, id, groupId: k.groupId ? gmap[k.groupId] : undefined }; });
     const assessments = c.assessments.filter(a => c.categories.find(k => k.id === a.catId)?.keepAssess)
       .map(a => ({ id:uid(), catId:kmap[a.catId], name:a.name, date:'', weight:a.weight, grades:{} }));
-    const n = { id:uid(), name, level:c.level || 'I', scale:'note', term:'', students:c.students.map(s => ({ id:uid(), name:s.name, note:'' })), groups, categories:cats, assessments, finals:{}, archived:false };
+    const n = { id:uid(), name, level:c.level || 'I', scale:'note', students:c.students.map(s => ({ id:uid(), name:s.name, note:'' })), groups, categories:cats, assessments, finals:{}, archived:false,
+      term: nextTerm(c.term), subject:c.subject, stage:c.stage, kind:c.kind, grade:c.grade, cls:c.cls };
     S.courses.push(n); save(); go('#/k/' + n.id + '/einst');
   },
   archive(d){ const c = course(d.cid); c.archived = !c.archived; save(); go('#/'); },
@@ -632,6 +667,7 @@ document.addEventListener('change', e => {
   if (!c) return;
   if (d.a){ const a = c.assessments.find(x => x.id === r[3]); a[d.a] = d.a === 'weight' ? Math.max(0, +t.value || 0) : t.value; save(); if (d.a === 'catId') render(); return; }
   if (d.c){ c[d.c] = t.value.trim(); save(); return; }
+  if (d.term){ const p = termParts(c.term); p[d.term] = t.value; c.term = termStr(p.y, p.h); save(); return; }
   if (d.gname){ c.groups.find(g => g.id === d.gname).name = t.value.trim(); save(); render(); return; }
   if (d.gw){ c.groups.find(g => g.id === d.gw).weight = Math.max(0, +t.value || 0); save(); render(); return; }
   if (d.k){ const k = c.categories.find(x => x.id === d.kid); k[d.k] = d.k === 'weight' ? Math.max(0, +t.value || 0) : t.value.trim(); save(); render(); return; }
