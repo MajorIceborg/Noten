@@ -8,15 +8,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Noten">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#1f4e79">
+<meta name="theme-color" content="#4d4d4d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
-:root{--c:#1f4e79;--c2:#e8f0f8;--bd:#d0d7de;--bg:#f6f8fa;--warn:#fff4ce;--red:#b42318}
+:root{--c:#4d4d4d;--acc:#F2E055;--c2:#f0f0f0;--bd:#d4d4d4;--bg:#f5f5f5;--warn:#fff4ce;--red:#b42318}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1d2125;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1f1f1f;-webkit-text-size-adjust:100%}
 button,select,input,textarea{font:inherit;touch-action:manipulation}
-header{position:sticky;top:0;z-index:10;background:var(--c);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:8px;min-height:52px}
+header{position:sticky;top:0;z-index:10;background:var(--c);color:#fff;border-bottom:4px solid var(--acc);padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:8px;min-height:52px}
 header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 12px;min-height:40px}
 main{padding:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom));max-width:1400px;margin:0 auto}
@@ -27,7 +27,7 @@ main{padding:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom));max-wi
 .btn.small{padding:6px 10px;min-height:36px;font-size:14px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .grow{flex:1}
-.muted{color:#656d76;font-size:14px}
+.muted{color:#666666;font-size:14px}
 .banner{background:var(--warn);border:1px solid #e0c36a;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .course{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:16px;cursor:pointer}
@@ -35,41 +35,41 @@ main{padding:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom));max-wi
 input[type=text],input[type=number],input[type=date],select,textarea{border:1px solid var(--bd);border-radius:8px;padding:8px 10px;min-height:44px;background:#fff;width:100%}
 textarea{min-height:120px}
 label.f{display:block;margin-bottom:10px}
-label.f span{display:block;font-size:14px;color:#656d76;margin-bottom:2px}
+label.f span{display:block;font-size:14px;color:#666666;margin-bottom:2px}
 .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .tabs a{padding:8px 14px;border-radius:8px;background:#fff;border:1px solid var(--bd);text-decoration:none;color:var(--c)}
-.tabs a.on{background:var(--c);color:#fff;border-color:var(--c)}
+.tabs a.on{background:var(--c);color:#fff;border-color:var(--c);box-shadow:inset 0 -3px 0 var(--acc)}
 .tw{overflow:auto;background:#fff;border:1px solid var(--bd);border-radius:10px;max-height:calc(100vh - 210px)}
 table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
-th,td{border-bottom:1px solid var(--bd);border-right:1px solid #eef0f2;padding:0;text-align:center;white-space:nowrap}
-th{background:#f0f3f6;font-size:13px;font-weight:600;position:sticky;top:0;z-index:2;padding:6px 8px}
+th,td{border-bottom:1px solid var(--bd);border-right:1px solid #ececec;padding:0;text-align:center;white-space:nowrap}
+th{background:#ececec;font-size:13px;font-weight:600;position:sticky;top:0;z-index:2;padding:6px 8px}
 th.cat{top:0}
 thead tr:nth-child(2) th{top:31px}
 td.name,th.name{position:sticky;left:0;background:#fff;text-align:left;z-index:1;min-width:170px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
-th.name{z-index:3;background:#f0f3f6}
+th.name{z-index:3;background:#ececec}
 td.name a{display:block;padding:10px;color:inherit;text-decoration:none}
 td.g{min-width:52px}
 td.g button{width:100%;min-height:44px;border:0;background:transparent;cursor:pointer;font-weight:600}
 td.g button:active{background:var(--c2)}
 td.avg{background:var(--c2);padding:0 8px;font-size:14px;min-width:56px}
-td.tot{background:#dde8f3;font-weight:600;padding:0 8px}
+td.tot{background:#e2e2e2;font-weight:600;padding:0 8px}
 td.avg button{width:100%;min-height:44px;border:0;background:transparent;cursor:pointer;font:inherit;color:inherit}
 td.avg.set{background:#fff3cd}
-td.avg .d,.sline .d{font-size:11px;color:#656d76;font-weight:400}
+td.avg .d,.sline .d{font-size:11px;color:#666666;font-weight:400}
 [hidden]{display:none!important}
-td.g .gd{font-size:10px;font-weight:400;color:#656d76;line-height:1}
-.gdl{font-size:14px;font-weight:400;color:#656d76;margin-left:10px}
+td.g .gd{font-size:10px;font-weight:400;color:#666666;line-height:1}
+.gdl{font-size:14px;font-weight:400;color:#666666;margin-left:10px}
 .gdl input{width:auto!important;display:inline-block!important;min-height:0!important;font-size:15px;padding:4px 6px;border:1px solid var(--bd);border-radius:6px}
 .setg{font-weight:700;color:#8a5a00}
 td.fin select{min-height:40px;border:0;background:transparent;font-weight:700;width:64px;text-align:center}
 th a{color:var(--c);text-decoration:none;display:block}
-th .d{font-weight:400;color:#656d76;font-size:11px}
+th .d{font-weight:400;color:#666666;font-size:11px}
 .addcol{color:var(--c);cursor:pointer;font-size:18px;background:none;border:0;padding:0 4px}
 /* Erfassung */
 .list{background:#fff;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-bottom:230px}
-.st{display:flex;align-items:center;padding:0 14px;min-height:52px;border-bottom:1px solid #eef0f2;cursor:pointer}
+.st{display:flex;align-items:center;padding:0 14px;min-height:52px;border-bottom:1px solid #ececec;cursor:pointer}
 .st:last-child{border-bottom:0}
-.st.sel{background:var(--c2);box-shadow:inset 4px 0 0 var(--c)}
+.st.sel{background:#fbf7d9;box-shadow:inset 5px 0 0 var(--acc)}
 .st .n{flex:1}
 .st .v{font-weight:700;font-size:20px;min-width:44px;text-align:right}
 .pad{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--bd);padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 12px rgba(0,0,0,.06);z-index:20}
@@ -87,14 +87,14 @@ th .d{font-weight:400;color:#656d76;font-size:11px}
 .side{border:2px solid var(--bd);border-radius:10px;padding:16px 12px 12px;position:relative}
 .side.new{border-color:#1a7f37;background:#eaf7ee}
 .side.old{opacity:.8}
-.side .lbl{font-size:13px;font-weight:600;color:#656d76;text-transform:uppercase;letter-spacing:.03em}
+.side .lbl{font-size:13px;font-weight:600;color:#666666;text-transform:uppercase;letter-spacing:.03em}
 .big2{font-size:22px;font-weight:700;margin:4px 0}
 .badge{position:absolute;top:-11px;right:10px;background:#1a7f37;color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:10px}
-.badge.old{background:#8c959f}.badge.eq{background:var(--c)}
+.badge.old{background:#9a9a9a}.badge.eq{background:var(--c)}
 .warnbox{background:#fdecea;border:1px solid #f1b0a9;color:var(--red);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:14px}
-.pts{font-size:13px;color:#656d76;margin-left:2px}
+.pts{font-size:13px;color:#666666;margin-left:2px}
 .cats .c.gr{grid-template-columns:1fr 190px 90px 60px 44px}
-td.tot2{background:#e3ecf5;padding:0 8px;font-weight:600;font-size:14px}
+td.tot2{background:#e8e8e8;padding:0 8px;font-weight:600;font-size:14px}
 .pill{display:inline-block;background:var(--c2);color:var(--c);border-radius:20px;padding:2px 10px;font-size:13px}
 .sline{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 h2{font-size:17px;margin:4px 0 10px}
@@ -541,7 +541,8 @@ function newCourseDialog(){
       <div class="row" id="ncI"><label class="f grow"><span>Jahrgang</span><select id="ncGrade">${opts(['5','6','7','8','9','10'], '5')}</select></label>
         <label class="f grow"><span>Klasse</span><select id="ncCls">${opts(['a','b','c','d','e'], 'a')}</select></label></div>
       <div class="row" id="ncII" hidden><label class="f grow"><span>Jahrgang</span><select id="ncStage">${opts(['EPh','Q1','Q2'], 'EPh')}</select></label>
-        <label class="f grow"><span>Kursart</span><select id="ncKind">${opts(['GK','LK'], 'GK')}</select></label></div>
+        <label class="f grow"><span>Kursart</span><select id="ncKind">${opts(['GK','LK'], 'GK')}</select></label>
+        <label class="f grow"><span>Kursnummer</span><select id="ncNum">${opts(['1','2','3','4'], '1')}</select></label></div>
       <label class="f"><span id="ncSubjL">Fach (optional)</span><input type="text" id="ncSubj" placeholder="z. B. Chemie"></label>
       <label class="f"><span>Name des Kurses (wird automatisch gebildet, änderbar, z. B. für Parallelkurse)</span><input type="text" id="ncName"></label>
       <p class="muted" id="ncInfo"></p>
@@ -550,7 +551,7 @@ function newCourseDialog(){
     const $ = id => m.querySelector('#' + id), II = () => $('ncLevel').value === 'II';
     let manual = false;
     const auto = () => { const f = $('ncSubj').value.trim();
-      return II() ? [$('ncStage').value, f, $('ncKind').value].filter(Boolean).join(' ') : $('ncGrade').value + $('ncCls').value + (f ? ' ' + f : ''); };
+      return II() ? [$('ncStage').value, f, $('ncKind').value + $('ncNum').value].filter(Boolean).join(' ') : $('ncGrade').value + $('ncCls').value + (f ? ' ' + f : ''); };
     const upd = () => {
       $('ncI').hidden = II(); $('ncII').hidden = !II(); $('ncSubjL').textContent = II() ? 'Fach' : 'Fach (optional)';
       if (!manual) $('ncName').value = auto();
@@ -568,7 +569,7 @@ function newCourseDialog(){
       if (II() && !f){ $('ncSubj').focus(); return alert('Bitte das Fach eingeben.'); }
       if (!n) return;
       close({ name:n, level:$('ncLevel').value, term: termStr($('ncYear').value, $('ncHalf').value), subject: f,
-        ...(II() ? { stage:$('ncStage').value, kind:$('ncKind').value } : { grade:$('ncGrade').value, cls:$('ncCls').value }) });
+        ...(II() ? { stage:$('ncStage').value, kind:$('ncKind').value, num:$('ncNum').value } : { grade:$('ncGrade').value, cls:$('ncCls').value }) });
     };
   });
 }
@@ -641,7 +642,7 @@ const A = {
     const assessments = c.assessments.filter(a => c.categories.find(k => k.id === a.catId)?.keepAssess)
       .map(a => ({ id:uid(), catId:kmap[a.catId], name:a.name, date:'', weight:a.weight, grades:{} }));
     const n = { id:uid(), name, level:c.level || 'I', scale:'note', students:c.students.map(s => ({ id:uid(), name:s.name, note:'' })), groups, categories:cats, assessments, finals:{}, archived:false,
-      term: nextTerm(c.term), subject:c.subject, stage:c.stage, kind:c.kind, grade:c.grade, cls:c.cls };
+      term: nextTerm(c.term), subject:c.subject, stage:c.stage, kind:c.kind, num:c.num, grade:c.grade, cls:c.cls };
     S.courses.push(n); save(); go('#/k/' + n.id + '/einst');
   },
   archive(d){ const c = course(d.cid); c.archived = !c.archived; save(); go('#/'); },
